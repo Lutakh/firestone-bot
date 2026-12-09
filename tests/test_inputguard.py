@@ -56,6 +56,23 @@ def test_injected_events_use_the_heuristic_and_disarmed_guard_ignores_everything
     assert not guard.triggered.is_set()
 
 
+def test_pending_input_is_the_users_until_its_pause_ran(monkeypatch):
+    monkeypatch.setattr(inp, "last_injection", lambda: (0.0, None))
+    monkeypatch.setattr(inp, "restore_position", lambda: None)
+    guard = inputguard.InputGuard(lambda gd: "continue")
+    guard._on_press("x")
+    assert not guard.pending()  # not armed: no run
+    guard.arm()
+    assert not guard.pending()
+    guard._on_press("x")
+    assert guard.pending()
+    guard.check(_Game())  # the pause ran, the user chose to go on
+    assert not guard.pending()
+    guard._on_press("x")
+    guard.paused = True  # the pause itself is up
+    assert not guard.pending()
+
+
 def test_check_continues_or_interrupts(monkeypatch):
     monkeypatch.setattr(inp, "last_injection", lambda: (0.0, None))
     restored = []

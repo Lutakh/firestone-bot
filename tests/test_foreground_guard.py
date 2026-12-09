@@ -26,6 +26,7 @@ from firestone_bot.game import BotStopped, Game, GameNotInFront
 from firestone_bot.inputguard import UserInterrupted
 from firestone_bot.platform.types import GameWindowNotFound, Rect, WindowInfo, same_window
 from firestone_bot.settings import Settings
+from firestone_bot.vision.atlas import Point
 from firestone_bot.vision.viewport import Viewport
 
 GAME_PID = 5150
@@ -371,6 +372,74 @@ def test_no_guard_no_check(live_game):
     g, sent = live_game
     _every_event(g)  # macOS, Linux, the tools: as before
     assert len(sent) == 10
+
+
+class BroughtBack:
+    """A foreground guard that had to bring the game back to the front."""
+
+    def __init__(self):
+        self.calls = 0
+
+    def check(self, g):
+        self.calls += 1
+        return True
+
+
+def test_a_calm_click_goes_out_with_the_game_in_front(live_game):
+    g, sent = live_game
+    g.front_guard = guard = RecordingGuard()
+    g.input_pending = lambda: False
+    assert g.click_screen_if_calm(6, 6) is True
+    assert sent == [("move", 6, 6), ("click",)] and guard.calls == 1
+
+
+def test_a_click_decided_before_the_users_input_is_held(live_game):
+    # the mailbox's bin, read clear, then the user's hand on the mouse before the click: the
+    # user may have picked another mail, the click waits for the pause (review, 2026-12-09)
+    g, sent = live_game
+    g.front_guard = guard = RecordingGuard()
+    g.input_pending = lambda: True
+    assert g.click_screen_if_calm(6, 6) is False
+    assert sent == [] and guard.calls == 0
+
+
+def test_a_click_decided_before_the_game_came_back_to_the_front_is_held(live_game):
+    g, sent = live_game
+    g.front_guard = BroughtBack()
+    assert g.click_screen_if_calm(6, 6) is False
+    assert sent == []
+
+
+def test_a_calm_click_refused_by_the_guard_sends_nothing(live_game):
+    g, sent = live_game
+    g.front_guard = RecordingGuard(refuse=True)
+    with pytest.raises(GameNotInFront):
+        g.click_screen_if_calm(6, 6)
+    assert sent == []
+
+
+def test_a_calm_click_in_a_dry_run_sends_nothing(live_game):
+    g, sent = live_game
+    g.dry_run = True
+    g.front_guard = guard = RecordingGuard(refuse=True)
+    g.input_pending = lambda: True
+    assert g.click_screen_if_calm(6, 6) is True
+    assert sent == [] and guard.calls == 0
+
+
+def test_a_held_tap_sends_no_click(live_game):
+    # a hero read lit whose screen went dark during the tap's hover (review, 2026-12-09)
+    g, sent = live_game
+    asked = []
+    assert g.tap(Point(100, 100), 0, hold=lambda: asked.append(1) or True) is False
+    assert [e[0] for e in sent] == ["move"] and asked == [1]
+
+
+def test_a_tap_not_held_clicks(live_game):
+    g, sent = live_game
+    assert g.tap(Point(100, 100), 0, hold=lambda: False) is True
+    assert g.tap(Point(100, 100), 0) is True
+    assert [e[0] for e in sent] == ["move", "click", "move", "click"]
 
 
 def test_focus_warns_only_without_a_guard(monkeypatch, caplog):

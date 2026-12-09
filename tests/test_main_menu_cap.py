@@ -120,3 +120,37 @@ def test_rate_bar_without_an_x_clicks_nothing():
     mm._close_rate_popup(g)
     assert g.taps == []
     assert any("rate-popup-no-x" in s for s in g.statuses)
+
+
+class NewMain(FakeScreens):
+    """The new-style main screen (its mode button in view), with or without the bag panel
+    over its right side."""
+
+    def __init__(self, bag):
+        super().__init__(0)
+        self.style = "new"
+        self.bag = bag
+        self.ms = type("MS", (), {"bag_close_x": "BAG_X", "bag_close": "BAG_CLOSE"})()
+
+    def found(self, probe):
+        if probe == "BAG_X":
+            return self.bag
+        return super().found(probe)
+
+    def tap(self, p, settle_ms=1500, expect=None):
+        super().tap(p, settle_ms, expect)
+        if p == "BAG_CLOSE":
+            self.bag = False
+
+
+@pytest.mark.parametrize("bag", [True, False])
+def test_the_new_main_screen_closes_a_bag_left_open(monkeypatch, bag):
+    """The bag panel leaves the mode button in view: the main screen was taken as reached
+    with the bag still over its right-hand icons (review, 2026-12-09)."""
+    from firestone_bot.vision import layouts
+
+    monkeypatch.setattr(layouts, "on_new_main_screen", lambda g: True)
+    g = NewMain(bag)
+    assert mm.main_menu(g) is True
+    assert g.taps == (["BAG_CLOSE"] if bag else [])
+    assert not g.bag

@@ -105,6 +105,11 @@ def main_menu(g: Game) -> bool:
 
     while True:  # SettingsFinder:
         if g.style == "new" and layouts.on_new_main_screen(g):
+            # the bag panel leaves the mode button in view: a bag left open (a stopped run, a
+            # chest step cut short) covered the right-hand icons for the whole cycle
+            # (review, 2026-12-09)
+            if g.found(g.ms.bag_close_x):
+                g.tap(g.ms.bag_close, 800)
             return True
         if settings_open(g):
             # The settings window only opens from the main screen: close it and we are home.

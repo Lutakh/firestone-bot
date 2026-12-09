@@ -60,6 +60,40 @@
   the owner's bot at 22:56 and in report G8N62Y); detection reaches labels just under the HUD
   counters (report G8N62Y, the Doomfire Island mission).
 
+- Game update of early December 2026 (players on Steam and Epic, 2026-12-09; fixed the same
+  day, see MEASUREMENTS.md 2026-12-09): the mailbox was redesigned (no "Claim all"; a Claim,
+  a rewards popup and a bin per mail; the bin deletes unclaimed mail too): read by its look
+  (vision/mailbox.py), claimed then deleted mail by mail. The Arena of Kings closes by its X
+  only, an X that follows the canvas while BIG_CLOSE clicks the window's corner: the bot
+  stayed on the arena and ran its steps blind ("missclicks constantly in the upper right
+  corner above the actual closing X"); big_close now reads the X where it shows
+  (vision/close_x.py), the arena's "get 5 tokens" popup is closed by its own X. Hero
+  upgrades stopped at the stage-25 change, which darkens the screen ("It would be great if
+  it would wait 2 seconds in this case and proceed afterwards"): the dimming is waited out.
+  The new style's mail icon is anchored to the bottom edge (it was missed on clients taller
+  than 16:9). A review the same day hardened the bin (read from the bin, clicked at once,
+  the next step once the deletion shows), the hero guard (the new style's mode button as the
+  signal) and closes a bag left open on the new style's main screen. A second review that
+  evening: the bin is held when the user's input or the game's return to the front comes
+  between its read and its click, needs the selected mail's item in view whole (or its Claim
+  grey), and sees deletions between mails alike; the mailbox is closed for sure at the
+  visit's end; the hero mode button is read with the bottom bar's anchor (1920x800), a click
+  read lit is held when the screen goes dark during its hover, a classic pass that ends in
+  the dark runs again. Still to do: measure the stage-25 dimming (the thresholds come from a
+  uniform darkening of captures: the owner's team fights a boss at stage 11288, no stage
+  change at hand); the classic level guard misses a step started in the dark whose pass ends before the
+  light is back; a popup over a panel dims the panel's X, which then does not read
+  (big_close taps the corner as before); where the activity overlay shows in the captures
+  (not capture-safe) over a small client, or with the list scrolled, the selected mail's
+  item is not in view whole: a notice without rewards is then kept and the visit ends with
+  mail-selected-hidden.png (moving the overlay off the list's first item would let it go);
+  the style detection reads classic on clients wider than about 2.25:1 (NS_STYLE_PROBE
+  follows the right edge, the button the centred bar), left as is.
+  Seen on the way, not changed: MM_RATE_POPUP matches one pixel of the town's "Temple of
+  eternals" banner (1221, 304) at 1920x1009, so main_menu logs "a brown title bar but no
+  close X next to it" and saves rate-popup-no-x.png once a run when it starts from the town
+  (nothing is clicked); an empty mailbox whose bell stays lit is still opened every cycle.
+
 - Activity overlay not visible on Windows (owner, 2026-09-07): the log says "overlay ready
   (capture-safe: True)" and the panel hides for clicks under it, so it exists but the owner
   never sees it over the game; to check on the Windows machine (topmost / click-through

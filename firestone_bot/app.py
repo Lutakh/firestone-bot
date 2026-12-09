@@ -846,6 +846,7 @@ class App:
             return
         self._guard = guard
         self.game.guard_check = guard.check
+        self.game.input_pending = guard.pending
 
     def _on_user_input(self, guard) -> str:
         """Bot thread: show the pause pop-up on the Tk thread, wait for its decision."""

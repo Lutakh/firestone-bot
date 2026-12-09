@@ -27,7 +27,7 @@ was checked but the branch behind it was not exercised (nothing to claim at the 
 
 | AHK file | Python module | Ported | Live (Epic) | Steam | Notes |
 |---|---|---|---|---|---|
-| subFunctions/BigClose.ahk | big_close | yes | yes | | |
+| subFunctions/BigClose.ahk | big_close | yes | yes | | 2026-12-09: the X of the top layer read by its look in the top-right part of the canvas, out to the window's corner (`vision/close_x.py`), and clicked where it shows (the arena's and the mailbox's follow the canvas, a full-screen view's the corner); the fixed corner point when none shows (the classic main screen's gear). Checked live at 5 client sizes |
 | subFunctions/MainMenu.ahk | main_menu | yes | yes | | Alt+Tab replaced by window activation; SafetyCap optional |
 | subFunctions/OpenTown.ahk | open_town | yes | yes | | |
 | subFunctions/GoMap.ahk | go_map | yes | yes | | |
@@ -35,7 +35,7 @@ was checked but the branch behind it was not exercised (nothing to claim at the 
 | ClaimEvents.ahk | claim_events | yes | probe only | | no event red dot at test time |
 | Quests.ahk | quests | yes | yes | | AHK never calls BigClose (brace before it); reproduced |
 | Shop.ahk | shop | yes | yes | | |
-| CheckMail.ahk | check_mail | yes | yes | yes | claimed + deleted mail |
+| CheckMail.ahk | check_mail | yes | yes | yes | claimed + deleted mail. 2026-12-09, the mailbox of the December game update read by its look (`vision/mailbox.py`): each mail's Claim, then the rewards popup's OK, then the bin (MailDelete; it deletes unclaimed mail too, so only with no Claim and no "!" on the selected mail, its item in view whole or its Claim grey, read with the pointer on the bin and clicked at once unless the user's input or the game's return to the front came in between, the next step once the deletion shows), or the next mail marked "!" with MailDelete off; an unknown popup, a bin that changes nothing, a selected mail out of view or rewards with no Claim stop the visit; the mailbox closed for sure at its end (else the step stops). Live: 6 claimed, 8 deleted |
 | OpenChests.ahk | open_bag (open_chests, open_bless_chests) | yes | yes | | Rework: Oracle's gifts and mystery boxes open on their own switch even with Chests off (bag_plan); Goto ladders -> tables; Nebula/Cosmic -> Galaxy kept; AHK closed the bag twice with Bless on (hitting the Town icon) and never with Bless off; the rework closes it exactly once; one look at the bag (2026-10-28): the visible slots are read once (two reads that agree), a chest with an icon reference is tried only when a slot holds it, one without by its colour as before, no wheel when the list ends in view; the first visit of a run and one an hour go the AHK way |
 | subFunctions/OpenChestType.ahk | open_chest_type | yes | yes | | found-pixel click; new style: the chest is found by its icon (`vision/chest_grid.py`, thumbnails in `chest_refs.py`, colour fallback for chests without a reference), own button row, the opening animation is waited for (result screen probes) instead of the 10 s sleep, `open more` repeated while the button is there |
 | subFunctions/OraclesGift.ahk | oracles_gift | yes | probe only | | |
@@ -57,7 +57,7 @@ was checked but the branch behind it was not exercised (nothing to claim at the 
 | ExoticMerchant.ahk | exotic_merchant | yes | yes | | 35-notch scroll ran; nothing to sell |
 | subFunctions/ExoticUpgrades.ahk | exotic_upgrades | yes | no | | ExoticUpgrades=0 in the test settings |
 | subFunctions/BuyExotic.ahk | buy_exotic | yes | yes | | nothing affordable |
-| Arena.ahk | arena | yes | yes | | ran in cycle 1 of the unattended run (5 battles) |
+| Arena.ahk | arena | yes | yes | | ran in cycle 1 of the unattended run (5 battles). 2026-12-09: the arena closes by its X only since the December game update: left by big_close until the town shows (3 tries, then arena-not-left.png); the "get 5 tokens" popup closed by its own X, looked for in the popup's band (its Confirm spends gems: never clicked). Live: popup and arena closed, back to the town |
 | subFunctions/ArenaBattle.ahk | arena_battle | yes | yes | | unbounded wait; SafetyCap optional |
 | Alchemist.ahk | alchemist | yes | yes | | collected 2 experiments, started Dragon Blood |
 | Research.ahk | research (go_research) | yes | yes | | started one node, slot 2 went in progress; 2026-09-29: research priorities (below) |
@@ -78,7 +78,7 @@ was checked but the branch behind it was not exercised (nothing to claim at the 
 | subFunctions/MapStart.ahk | map_start | yes | yes | | inside map_redeem; MapStartState.ini via state.py; TimeDiff unused in AHK; the AHK fixed list of mission points in category order gave way to detection, kept as its automatic fallback on a client under 706 px tall (2026-10-31, see below) |
 | subFunctions/ClaimCampaign.ahk | claim_campaign | yes | yes | | |
 | subFunctions/LiberationMissions.ahk (rework: the card row is scrolled end to end and only the cards showing a green button are clicked; the AHK fixed positions missed the middle cards and walked through finished screens) | liberation_missions | yes | yes | | all missions + dungeon ran (Liberation=1, DungeonQuest=1) |
-| HeroUpgrade.ahk | hero_upgrade | yes | yes | | Next Milestone mode, 86 actions; unbounded click loops, SafetyCap optional |
+| HeroUpgrade.ahk | hero_upgrade | yes | yes | | Next Milestone mode, 86 actions; unbounded click loops, SafetyCap optional. 2026-12-09: a dimming of the screen (the stage-25 change, a player's report) is waited out after a probe miss (4 s at most), then the heroes are read once more; new style: the mode button gone tells the dimming (a step started with it gone waits for it); classic: the client's level, and a second pass when a miss was read darker than the light after the pass or the pass ended in the dark. A click read lit is held when the screen went dark during its hover. The mode button read with the bottom bar's anchor (it was missed from about 2.25:1). SafetyCap and the one click per hero of the other modes hold over both passes. Not seen live (no stage change at hand) |
 | firestone-bot.ahk MainScript | runner | yes | yes (3 cycles) | | unknown Delay value stops the bot like AHK |
 | Gui.ahk | gui/ (main_window, pages/*) | yes | yes | | same settings keys and choice lists (Gui.ahk's "Upgrade FireCracker" / "Health Only" / "Armor Only" never match the code, AHK bug, kept so behaviour is identical; the mission categories Priority1..5 and MapMode are no settings since 2026-10-31: the fixed list is only detection's fallback, in the default order), regrouped in 7 customtkinter pages; switches read "ON = the bot does it" and the ini keeps the AHK polarity; auto-save instead of the Save button; extra Dashboard (environment check, daily counters, activity log), Dry run, Stop, SafetyCap, EnableHeartbeat, DungeonQuest editable |
 

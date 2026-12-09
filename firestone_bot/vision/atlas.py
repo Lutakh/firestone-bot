@@ -313,17 +313,8 @@ SHOP_CHECKIN_MIN_RATIO = 2.5  # width / height of the button (174 x 42 at the re
 
 # --- CheckMail.ahk --------------------------------------------------------------------------
 MAIL_ICON = Point(56, 777)  # :8
-# The mailbox is a centred dialog: its buttons take the centre anchor (the delete button,
-# in the right third, was 64 px off on the Mac's 16:9 client and clicked beside, 2026-09-09).
-MAIL_CLAIM_ALL = Probe(
-    1260, 780, 1334, 835, GREEN_BUTTON, 3, "mail_claim_all", ANCHOR_CENTER
-)  # :13
-MAIL_CLAIM_BUTTON = Point(1215, 808, ANCHOR_CENTER)  # :15
-MAIL_REWARD_OK = Point(1172, 688, ANCHOR_CENTER)  # :20
-MAIL_DELETE_READY = Probe(
-    1533, 904, 1601, 969, 0xE9554E, 3, "mail_delete_ready", ANCHOR_CENTER
-)  # :26
-MAIL_DELETE_BUTTON = Point(1569, 939, ANCHOR_CENTER)  # :28
+# The mailbox itself is read by its look since the game update of December 2026 (its Claim
+# all and bin points are gone): vision/mailbox.py.
 
 # --- OpenChests.ahk / OpenChestType.ahk / OraclesGift.ahk / MysteryBox.ahk -----------------
 BAG_ICON = Point(1581, 939)  # OpenChests.ahk:30
@@ -1229,7 +1220,12 @@ NS_STYLE_PROBE = Probe(1640, 946, 1800, 966, 0x1089FF, 6, "ns_style_probe")
 # mouse left on it the style probe missed and a whole run went on in the classic layout.
 NS_STYLE_PROBE_HOVER = Probe(1640, 946, 1800, 966, 0x54D9F7, 12, "ns_style_probe_hover")
 NS_OPTIONS_CLOSE = Point(1725, 116)  # X of the Options dialog (BigClose only hits the gear)
-NS_MAIL_ICON = Point(55, 606)
+# The mail icon keeps 468 canvas px between its centre and the client's bottom edge: at
+# 1600x1000 and 1400x1009 (taller than 16:9) the thirds rule's centre anchor put the click 47
+# and 108 px above it and the bell rect above its badge (2026-12-09); same place at 16:9 and
+# wider.
+NS_MAIL_ANCHOR: Anchor = (LEFT, BOTTOM)
+NS_MAIL_ICON = Point(55, 606, NS_MAIL_ANCHOR)
 NS_MAIL_BELL = (20, 560, 115, 650)  # red bell on the mail icon (client x 20-90, y 545-605)
 NS_EVENTS_ICON = Point(1862, 681)
 NS_EVENTS_BELL = Probe(1885, 636, 1915, 666, RED_DOT, RED_DOT_VAR, "ns_events_bell")
@@ -1594,7 +1590,6 @@ CHARACTER_CLOSE_X = Probe(1786, 92, 1880, 118, DIALOG_RING, 20, "character_close
 # Mac 2026-09-06). They look at the orange ring 20 logical px left of the cross centre: the
 # cream centre alone matched cream text and icons of the main screen, the orange never does.
 # Centred dialogs use the centre anchor.
-MAIL_CLOSE_X = Probe(1588, 71, 1592, 75, DIALOG_RING, 20, "mail_close_x", ANCHOR_CENTER)
 BAG_CLOSE_X = Probe(
     1888, 93, 1892, 97, DIALOG_RING, 20, "bag_close_x"
 )  # right of the cross: the town X is close by

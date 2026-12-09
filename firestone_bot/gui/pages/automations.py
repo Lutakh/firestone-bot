@@ -53,7 +53,7 @@ EDITOR_NOTES = {
     "guild": "Guild visits also enable the separate Hero awakening, Personal tree, Chaos rift and Arcane crystal editors.",
     "tree": "Choose upgrade targets below. These upgrades run during the guild visit.",
     "chaos": "Only free chaos tokens are spent. Available books are checked on every rift visit, including after the daily hit limit has been reached.",
-    "mail": "When deletion is enabled, the mailbox is swept once per game day and all read mail is deleted. Without deletion, the bot can revisit new mail.",
+    "mail": 'When deletion is enabled, the mailbox is swept once per game day: each mail is claimed, then deleted with its bin, event notices without rewards included. Without deletion, every mail marked "!" is claimed and kept.',
     "scarab": "Pharaoh-token collection and scarab play are independent of the tavern visit switch.",
     "tavern": "Crafting is checked on every tavern visit, even when token play is off. Scarab settings have their own editor.",
     "merchant": "Selling strategies are mutually exclusive. Selecting one updates all four saved strategy flags together.",

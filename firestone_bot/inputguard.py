@@ -124,6 +124,11 @@ class InputGuard:
     def _on_press(self, key, *rest) -> None:
         self._event("keyboard used", rest[0] if rest else None, None)
 
+    def pending(self) -> bool:
+        """User input seen while armed, its pause not run yet (check() runs it in the next
+        wait): a click decided on a read made before it waits for that pause."""
+        return self.active and not self.paused and self.triggered.is_set()
+
     # -- bot thread -----------------------------------------------------------------------
     def check(self, game) -> None:
         """Called from the bot thread inside every wait. Blocks while the pop-up is up;

@@ -319,10 +319,16 @@ sequence. Screens with the standard orange close button (shop, character window,
 town and its buildings, guild map) are waited for explicitly through that button's probe
 (`DIALOG_CLOSE_X`, up to 4 s: patience for a slow game): `g.open_screen()` clicks a
 main-screen icon, and when the screen does not come up, goes back to the main screen and
-clicks again; `big_close` waits until the button is gone and clicks once more if the
-dialog stays open; T and M are pressed again when the town or the map does not appear.
-Mail, bag, events, battle pass and tavern keep their close button elsewhere and have their
-own entry probes (the orange ring of that button). A probe must match twice 100 ms apart:
+clicks again; T and M are pressed again when the town or the map does not appear.
+`big_close` reads the X of the top layer by its look (an orange ring around a cream cross,
+`vision/close_x.py`) in the top-right part of the game picture, out to the window's corner,
+and clicks it where it shows: since the December 2026 game update the Arena of Kings closes
+by its X only, an X that follows the 16:9 picture while the window's corner point missed it
+on most window shapes. With no X in view it clicks the corner point (the classic main
+screen's gear). Bag, events, battle pass and tavern keep their close button elsewhere and
+have their own entry probes (the orange ring of that button); the mailbox of that update
+(a Claim, a rewards popup and a bin per mail) is read by its look (`vision/mailbox.py`).
+A probe must match twice 100 ms apart:
 a dialog scaling in can match for a single frame. The polling loops that wait for the game
 (scarab counter and Play button, arena battle, crystal pickaxe counter) check every 250 ms
 instead of every second.
@@ -338,7 +344,7 @@ tree of the current library: the two slot panels at the bottom read as running (
 "Speed up"), finished (green button, claimed) or empty; an empty slot gets the rightmost
 node whose popup offers the green "Research" button, page 2 first; the gem buttons
 ("Complete instantly", "Speed up") are never clicked. Buttons inside centred dialogs
-(mailbox, chest dialog, event pages...) carry the centre anchor explicitly: the thirds rule
+(chest dialog, event pages...) carry the centre anchor explicitly: the thirds rule
 puts a button in the outer thirds on a screen edge, 64 px off on a 16:9 client.
 
 ## Lost screens: a step is skipped, never the cycle

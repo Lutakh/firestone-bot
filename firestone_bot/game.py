@@ -187,6 +187,8 @@ class Game:
         self.stats: dict[str, float] = {}  # per-cycle counters (waits saved, ...)
         # inputguard.InputGuard.check, called in every wait: pauses when the user took the mouse
         self.guard_check: Callable[[Game], None] | None = None
+        # inputguard.InputGuard.pending: the user's input seen, its pause not yet run
+        self.input_pending: Callable[[], bool] | None = None
         # called with the screen pixel about to be clicked (the app hides its overlay there)
         self.click_hook: Callable[[int, int], None] | None = None
         # foreground.ForegroundGuard (Windows, installed by the runner): checked before every
@@ -346,6 +348,28 @@ class Game:
             self._front()
             inp.move(sx, sy)
             inp.click()
+
+    def click_screen_if_calm(self, sx: int, sy: int) -> bool:
+        """click_screen() for a click that cannot be undone, decided on a read just before
+        (the mailbox's bin deletes at once): sent only when nothing can have changed the
+        screen since that read. User input the mouse guard has not paused for yet, or a game
+        the foreground guard had to bring back to the front (its pause for the mouse guard
+        comes first), can have changed it: nothing is sent and False comes back, the caller
+        reads again, the pause coming in its next wait (review of 2026-12-09)."""
+        self._trace(f"click screen if calm ({sx},{sy})")
+        self._before_click(sx, sy)
+        if not self.dry_run:
+            if self.input_pending is not None and self.input_pending():
+                self._trace("click held: user input pending")
+                return False
+            if self._front():
+                self._trace("click held: the game was brought back to the front")
+                return False
+        self._pointer = (sx, sy)
+        if not self.dry_run:
+            inp.move(sx, sy)
+            inp.click()
+        return True
 
     def drag(self, x1: int, y1: int, x2: int, y2: int, anchor=None) -> None:
         """Left-button drag between two logical points (same anchor for both)."""
@@ -549,16 +573,29 @@ class Game:
                 return False
             self.sleep(self.CHANGE_POLL_MS)
 
-    def tap(self, p: Point, settle_ms: float = 1500, expect: Probe | None = None) -> None:
+    def tap(
+        self,
+        p: Point,
+        settle_ms: float = 1500,
+        expect: Probe | None = None,
+        hold: Callable[[], bool] | None = None,
+    ) -> bool:
         """AHK `MouseMove x, y; Sleep 1000; Click; Sleep settle`: move onto the point, hover,
         click, then wait for the screen to react (fast timing) or `settle_ms` (safe).
 
         `expect`: the probe the click should bring up (a dialog's close button...). Fast
         timing then waits for it, with more patience than `settle_ms` (EXPECT_TIMEOUT_MS,
         for a slow game) and returns as soon as it is there; a probe that never shows only
-        logs a line, the feature goes on as before."""
+        logs a line, the feature goes on as before.
+
+        `hold`: asked after the hover, right before the click: True holds the click, not sent
+        (tap returns False), e.g. a hero read lit whose screen went dark during the hover
+        (hero_upgrade.DimGuard.held). Returns True when the click was sent."""
         self.move_to(p)
         self.hover()
+        if hold is not None and hold():
+            self._trace("tap held")
+            return False
         if expect is not None and self.fast():
             self.click()
             self.sleep(self.CHANGE_SETTLE_MS)
@@ -567,11 +604,12 @@ class Game:
                 self.save_diagnostic(f"screen-miss-{expect.name}.png")
             else:
                 self.wait_still()
-            return
+            return True
         before = self._thumbnail() if self.fast() and settle_ms else None
         self.click()
         if settle_ms:
             self.wait_change(settle_ms, before)
+        return True
 
     def open_screen(
         self, p: Point, expect: Probe, settle_ms: float = 1500, via_town: bool = False

@@ -8,9 +8,57 @@ import random
 from firestone_bot import daily
 from firestone_bot.features.big_close import big_close
 from firestone_bot.game import Game, ScreenNotReached
-from firestone_bot.vision import atlas
+from firestone_bot.vision import atlas, close_x
+from firestone_bot.vision.viewport import CANVAS_H, CANVAS_W
 
 BATTLE_MAX_MS = 180_000  # a battle takes about 30 s (owner: 5 battles in 2 min 18 s)
+LEAVE_TRIES = 3  # closes to get from the arena back to the town
+# Where the buy popup's X is looked for, canvas shares (x1, y1, x2, y2): its X sits at (0.72,
+# 0.33) (2026-12-09); the arena's own X, at (0.968, 0.111), is left out. A search of the whole
+# client took 0.9 s and 350 MB at 4K (review, 2026-12-09).
+BUY_POPUP_X_AREA = (0.5, 0.1, 0.95, 0.6)
+
+
+def _leave(g: Game) -> None:
+    """Back to the town. Since a game update of December 2026 the arena closes by its X only
+    (a click beside its panel did it before, and BIG_CLOSE's corner is beside it): big_close
+    reads the X where it shows, and a popup still over the arena (which dims its X) is closed
+    first. Done once the town shows (its X closes the arena straight to the town)."""
+    from firestone_bot.features.open_town import town_is_open
+
+    for _ in range(LEAVE_TRIES):
+        if town_is_open(g):
+            return
+        big_close(g)
+        g.wait_still()
+    if town_is_open(g):
+        return
+    g.status("Arena: the town did not come back after the arena's closes")
+    g.save_diagnostic("arena-not-left.png")
+
+
+def _close_buy_popup(g: Game) -> None:
+    """Close the "get 5 tokens for the arena of kings?" popup by its own X (its green Confirm
+    spends tokens: never clicked). The popup is centred, with its X at client (1353, 332) at
+    1920x1009 (2026-12-09), below the area big_close reads; the X nearest the client's centre
+    is its own."""
+    img, client = g.client_image()
+    h, w = img.shape[:2]
+    x0, y0, s = close_x.canvas_origin(w, h)
+    ax1, ay1, ax2, ay2 = BUY_POPUP_X_AREA
+    area = (
+        max(0, round(x0 + ax1 * CANVAS_W * s)),
+        max(0, round(y0 + ay1 * CANVAS_H * s)),
+        min(w, round(x0 + ax2 * CANVAS_W * s)),
+        min(h, round(y0 + ay2 * CANVAS_H * s)),
+    )
+    xs = close_x.find_all(img, area)
+    if not xs:
+        g.status("Arena: the buy popup shows no X, closing as before")
+        big_close(g)
+        return
+    x = min(xs, key=lambda b: abs(b.cx - w / 2) + abs(b.cy - h / 2))
+    g.tap_screen(client.x + x.cx, client.y + x.cy, 1000)
 
 
 def arena_battle(g: Game) -> bool:
@@ -61,13 +109,15 @@ def arena(g: Game) -> None:
         # check for buy more battles popup (read once it has scaled in)
         g.wait_still()
         if g.found(atlas.ARENA_BUY_MORE):
-            big_close(g)
-            big_close(g)
+            g.status("Arena: no battle left today")
+            _close_buy_popup(g)
+            g.wait_still()
+            _leave(g)
             daily.note_arena_done(g.settings)  # no battles left today
             return
         g.status("Arena: starting a battle")
         g.tap(atlas.ARENA_FIGHT, 0)
         while not arena_battle(g):
             g.sleep(5000)
-    big_close(g)
+    _leave(g)
     daily.note_arena_done(g.settings)  # skip the arena until the next daily reset

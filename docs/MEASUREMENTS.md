@@ -627,3 +627,124 @@ in captures/sizes-20261031 and captures/sizes-20261031-empty (1:1, not committed
   find_labels alone (no exclusion), the reference 15: a white of 210 finds 25 there (the
   extra 10 are the rows of three white stars over the mission icons; 0 on the empty map),
   225 the same 15.
+
+## 2026-12-09 — the game update of early December: mailbox, the arena's X, close X's by their look (Epic, the owner's PC)
+
+Players' reports of 2026-12-09 (Steam and Epic) after a game update of about December 5-8: mail
+neither claimed nor deleted, the bot stuck on the Arena of Kings "missclicks constantly in the
+upper right corner above the actual closing X", hero upgrades stopped by the stage-25 change.
+The owner's client (Epic, new style) at 1920x1009 and resized to 1280x720, 1400x1009,
+1600x1000 and 1920x800; captures in captures/dec09 (1:1, not committed). Canvas px unless
+said otherwise (1920 x 1080, scale s = min(w/1920, h/1080), centred).
+
+- The Arena of Kings now closes by its X only (a click beside its panel did it before). Its X
+  follows the canvas, (1859, 120): client (1800, 110) at 1920x1009, while BIG_CLOSE's
+  corner point lands at client (1851, 53), 51 px right of it and 57 px above. When no battle
+  is left, a centred popup "Would you like to get 5 tokens for the arena of kings?" shows a
+  green "Confirm 1000" (gems: never clicked; ARENA_BUY_MORE reads it) and its own X at client
+  (1353, 332), cross 38 x 36. Closed by that X, then the arena's X: the town, as before.
+- Close X's (vision/close_x.py): an orange ring around a cream cross. The ring is 72 canvas px
+  wide (0.95..1.04 of it measured), its top lost to a lighter shade on some screens (68 x 44 at
+  s 0.934); the cross 0.53..0.56 of the ring's width, square, in its middle. The mailbox's X
+  at (1873, 51), the arena's (1859, 120), a full-screen view's (the town, the guild) in the
+  window's corner. Look-alikes turned down by the shape rules: the mail icon's envelope (a
+  cross 0.65 as tall as wide), map art (a ship's wheel, a volcano), event cards, orange reward
+  tiles. An X dimmed under a popup does not read. A cream panel around a popup's X (the buy
+  popup) is a blob of its own whose centre can fall in the ring: the cross is the blob that
+  fits the ring, not the largest. Over 612 local captures and diagnostics (960x505 to
+  1920x1080): 344 X's, a top-right pick on 334, the read 246 ms at most.
+- The mailbox (vision/mailbox.py): one panel 18..1902 x 16..1060, its X over a steel blue
+  title bar (64,104,152); the mails listed on the left (items 61..548 wide, the first centred
+  at y 203, then every 152), the selected one light orange, the others blue, each with a
+  yellow "!" at x ~525 while its rewards wait (gone once claimed; an event's notice has none),
+  those listed first. The selected mail keeps its "!" (0.54..0.62 of canvas x 400..460 beside
+  it light orange, 0 on the blue ones; over the 72 local captures and the diagnostics it reads
+  only where a green Claim shows). The selected mail: a green Claim
+  1299..1600 x 907..982 (grey once claimed, none on a notice without rewards) and a red bin
+  centred (1790, 942), about 64 across. Claim opens "Here are your rewards!" over the dimmed
+  mailbox, its green OK 1046..1324 x 682..757. The bin deletes the selected mail at once,
+  claimed or not, and selects the next. Read right at the five client sizes.
+- The new style's mail icon keeps 468 canvas px between its centre and the client's bottom
+  edge: at 1600x1000 and 1400x1009 (taller than 16:9) the thirds rule's centre anchor clicked
+  47 and 108 px above it. Its badge at client (110, 548) at 1920x1009, (98, 590) at 1600x1000,
+  (87, 650) at 1400x1009.
+- Live, the new code on the owner's game (1920x1009): the mail step claimed 6 mails and
+  deleted 8 in 48 s, back on the main screen with the badge gone; the arena step read the buy
+  popup, closed it by its X and the arena by its X 1.4 s later: the town.
+- A deletion re-lays out the list and the selected mail. On the client's 27 x 48 thumbnail
+  only 35 cells moved by more than 25 levels (1.5 % moved by more than 40: wait_change, which
+  needs 30 %, never sees it). On cells of 12 canvas px over the list and the selected mail
+  (canvas 61..1900 x 120..1040, the bin's area left out: it sinks under its click), 477
+  moved by more than 25 levels; a list of mails alike whose dates alone differ, shifted by one
+  item (six "Arcane crystal" items, 854x480 to 3840x2160), 11..17 only (a first count of 51
+  was wrong); on cells of 4 canvas px over the list column (61..560 x 120..1040), 183..309
+  for it; a still mailbox a second apart, none on either. A deletion is seen when either count
+  passes its mark (12 coarse cells, 40 fine ones).
+- The stage-25 dimming was not measured: the owner's team fights a boss at stage 11288. A
+  uniform darkening of the captures makes the new-style cards' orange border miss from 0.95 of
+  the light, the blue mode button's probe from 0.97 (it goes first, comes back last).
+- Review of the changes (three reviewers, three verifiers, the same day), fixed before the
+  build:
+  - the bin: the old flow (a read, 300 ms, a read, then a tap that hovers 150 ms, 1 s in safe
+    timing) could click the next mail's bin with a deletion slow to show, its rewards lost. Now
+    the pointer goes onto the bin first, the mailbox is read from there (no green Claim, no
+    "!" on the selected mail, the bin where it was), the click follows at once, and the next
+    step waits (5 s at most) until the thumbnail shows the deletion; a bin that changes nothing
+    ends the visit with a diagnostic;
+  - the hero guard: a reference level read at the start of the step missed a step started in
+    the dark, and the probes miss long before the mean level falls under 0.75 (the shoulders).
+    New style: the mode button tells a dimming from a real miss (no level, no capture of the
+    client); a step that starts with the button gone waits for it (4 s at most). Classic: the
+    level guard, with a read after the pass: a miss read under 0.95 of the light then runs the
+    pass once more. Waits are bounded by a deadline (g.now()), a timeout ends them for the
+    step;
+  - the arena's buy popup: its X looked for in the popup's band (canvas 0.5..0.95 x
+    0.1..0.6), not over the whole client (0.9 s and 350 MB at 4K);
+  - the new style's main screen taken as reached with the bag panel still open (its mode
+    button stays in view): the bag is closed there (over 136 captures with the mode button,
+    the bag's X probe reads only on the 4 with the bag open);
+  - main screens in the close X tests (a red moon, a "Sale" chest, the gear, a chest on snow, a
+    dragon at 1920x800): no X read, big_close clicks the corner's gear;
+  - a "!" of a mail just claimed can be slow to go: read three times, 500 ms apart, before the
+    visit ends on "rewards but no Claim";
+  - a completeness pass found the mailbox's title read on both sides of "Mailbox": where the
+    activity overlay shows in the captures (older Windows 10, a macOS fallback) it sits on the
+    client's top-left strip, over the left side, and the mailbox never read as open. The
+    right side alone decides now (the same verdict over the 628 local captures and
+    diagnostics, 31 open; the overlay painted over the mail captures, all still open). The
+    MailDelete texts of the app now say that notices without rewards are binned too (the new
+    mailbox has no "delete read" button), and the README's big_close and mailbox lines were
+    brought up to date.
+- A second review (four reviewers and a completeness pass, the same evening), fixed before the
+  build:
+  - the bin and the user: the mouse guard's pause (the user's hand on the mouse, or the game
+    brought back to the front) could fall inside the bin's click, after the read that cleared
+    it: a mail with rewards picked by the user during the pause was then deleted. The bin is
+    clicked only when no user input is pending and the game did not have to be brought back
+    since that read (`Game.click_screen_if_calm`), and the deletion is measured from the same
+    capture as that read;
+  - the selected mail out of view: its "!" sits on its list item, which a scrolled list or the
+    activity overlay hides (not capture-safe, 520 x 100 px at client (12, 2): over the first
+    item at 1024x576 and smaller, up to 1366x768 with display scaling, on a Retina Mac). The
+    bin now needs the selected item in view whole or its Claim grey. The item's light orange
+    runs from (255, 219, 129) at its top to (247, 185, 88): the mask now takes the whole
+    gradient, a band 117 canvas px tall at every size (105 needed, gaps up to 30 joined: a
+    notice's title cuts it by 16). Otherwise the mails marked "!" are claimed first, then the
+    visit ends with mail-selected-hidden.png;
+  - the mailbox's title: the right part of its bar reads 1.0 on every mailbox capture, 0.606 at
+    most elsewhere (the sky at 1400x1009), 0.571 on the character window's tabs (0.643 without
+    their labels): TITLE_SHARE 0.6 to 0.85;
+  - the visit's end: big_close until the mailbox is gone (3 tries), then the step stops and
+    the runner's recovery takes over, rather than the next step running over the mailbox.
+    `read().ok` (the rewards popup's green OK) is no mailbox sign: it reads on 11 other screens;
+  - hero upgrades: the mode button is read with the centred bottom bar's anchor. The style
+    probe's own anchor follows the window's right edge: from about 2.25:1 it misses the button
+    (1920x800: the hero step waited 4 s each cycle, then ran on the level guard). Read now on
+    the captures at 1280x720, 1400x1009, 1600x1000, 1920x800 and 1920x1009. A classic pass
+    that ends in the dark (its last misses read on the way down) waits for the light and runs
+    again. A card or hero read lit, the screen dark when its click comes (after a hover of
+    600 ms on the new-style row, 150 ms, or 1 s in safe timing, in the classic one-click
+    mode), is held and read again in the light, at most 3 times a step: live, the pointer on
+    each of the seven cards for 0.7 s (none upgradable then), the mode button still read. Two
+    tests that passed with the guard off now fail without it;
+  - the close X tests: the corner X pasted alone over the arena, both X's in view.

@@ -492,7 +492,11 @@ OPTIONS: dict[str, Option] = {
         "switch",
     ),
     "Campaign": Option("Claim the campaign", "Campaign rewards after the map missions.", "switch"),
-    "MailDelete": Option("Delete read mail", "After claiming the attachments.", "switch"),
+    "MailDelete": Option(
+        "Delete read mail",
+        "After claiming the rewards, each mail goes in the bin, notices without rewards too.",
+        "switch",
+    ),
     "OracleGifts": Option(
         "Open Oracle's gifts", "From the bag, even when Open chests is off.", "switch"
     ),
