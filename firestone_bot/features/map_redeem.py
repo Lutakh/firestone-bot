@@ -14,9 +14,11 @@ import numpy as np
 
 from firestone_bot.features.claim_campaign import claim_campaign
 from firestone_bot.features.map_close import (
+    COVERED,
     UNREAD,
     Watch,
     close_unread,
+    close_view,
     diagnostic_once,
     look,
     map_clear,
@@ -74,6 +76,11 @@ def _speed_up(g: Game, p: Popup, before: np.ndarray | None = None) -> str:
     if after.kind == REWARDS and not after.okay_row_gem:
         g.vars[GEM_SEEN] = 0
         return DONE if _okay(g, after, before) else LEFT_OPEN
+    if after.kind == COVERED:
+        # another screen over the map (the shop, 2026-12-15): what a price would open
+        _paid_met(g, "another screen opened after a speed-up click")
+        closed = close_view(g, before, "the speed-up click")
+        return GEM_MET if closed else LEFT_OPEN
     if after.kind == UNREAD:
         _paid_met(g, "a window the bot cannot read opened after a speed-up click")
         closed = close_unread(g, before, "the speed-up click")
@@ -114,6 +121,8 @@ def _checks(g: Game, watch: Watch | None = None) -> bool:
         g.wait_still()  # fast timing: the popup has scaled in before it is read
         p = read_after(g, before)
         watch.ref, watch.clicked, watch.outcome = before, None, None
+        if p.kind == COVERED:
+            return close_view(g, before, "the tap on the mission list")  # Goto, Troops
         if p.kind == UNREAD:
             return close_unread(g, before, "the tap on the mission list")  # Goto, Troops
         if p.kind == REWARDS and not p.okay_row_gem:

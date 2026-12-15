@@ -1456,9 +1456,22 @@ MAP_LANDMARK_SEARCH_WIDE = 260
 # icon would be clicked above MAP_DETECT_HUD_BOTTOM: the click would land on a counter, or
 # left of and above MAP_DETECT_INFO: on the green "i" beside the rank title (logical
 # 565..630 x 43..108, top-left anchored; a map left 74..86 px too high put a label there).
+# The counters' buttons take clicks below what they draw (client y 14..56 at 1920x1009, the
+# honor "+" at x 1504..1547, the gems "+" at 1714..1756): a click at client y 63 under the
+# squads counter opened the Squad popup (captures/map_pin_63.png), and a shadow mission's
+# click opened the shop instead ("both are quite close to each other", a player,
+# 2026-12-15; an icon label-detected at the "2 Squad" point (1533, 98) of the map in place
+# sits at client y 67, 11 px under the honor "+"; the fixed list, used only under 706 px
+# tall, drags it 80 px down first and clicks it at y 147). Since 2026-12-15 the icon is
+# clicked 21 px under the counters at least (logical 108, client y 77; 92 before); one
+# above is found in the pass with the map dragged down, 220 px lower: the north edge's
+# Doomfire icon there is at client y 215 on the owner's map in place (docs/MEASUREMENTS.md).
+# Report G8N62Y's map was fitted (0.934) and 180 px above its place, its alignment off for
+# that run: its icon showed at client y 72 in that pass (guard 78 at 1920x1017) and is now
+# left while the alignment stays off (aligned, about y 250; review of 2026-12-15, BACKLOG).
 MAP_DETECT_AREA = (100, 96, 1700, 960)
 MAP_DETECT_AVATAR = (560, 180)
-MAP_DETECT_HUD_BOTTOM = 92
+MAP_DETECT_HUD_BOTTOM = 108
 MAP_DETECT_INFO = (650, 112)
 MAP_LABEL_TO_ICON = 18
 # How far (logical px) the map is dragged to reveal the missions hidden beyond the top /

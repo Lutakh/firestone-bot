@@ -8,6 +8,8 @@ beyond the edge cut short by the Stop, the mouse guard or the game leaving the f
 
 from __future__ import annotations
 
+import re
+
 import numpy as np
 import pytest
 
@@ -18,7 +20,10 @@ from firestone_bot.vision import atlas, mission_popup
 from tests import screens
 
 UNREAD_LINE = "Map: {} opened something the bot cannot read; closing it"
-UNREAD_STUCK = "Map: what opened stays open after two close taps; map section stopped"
+CLICK_AT = r"the mission click at (the listed point )?\(\d+, \d+\)( \(map moved (down|up)\))?"
+UNREAD_STUCK = (
+    "Map: what opened stays open (two close taps, or nowhere safe to tap); map section stopped"
+)
 POINTS = [(800, 500), (1100, 600), (600, 700)]  # the labels found (map_detect), logical
 
 
@@ -284,7 +289,9 @@ def test_a_mission_popup_of_another_style_is_closed_beside_it(monkeypatch, tmp_p
     assert s.faults == [] and s.started == 0 and s.closed_out == 2
     _closed_beside(s, "start+rb")
     _closed_beside(s, "paid+rb")
-    assert g.lines.count(UNREAD_LINE.format("the mission click")) == 2
+    # the click named by its point (and the pass, the fixed list's by its listed point)
+    said = [m for m in g.lines if re.fullmatch(UNREAD_LINE.format(CLICK_AT), m)]
+    assert len(said) == 2, g.lines
     assert g.diagnostics.count("mission-popup-unread.png") == 1
 
 

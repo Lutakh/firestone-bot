@@ -94,6 +94,107 @@
   close X next to it" and saves rate-popup-no-x.png once a run when it starts from the town
   (nothing is clicked); an empty mailbox whose bell stays lit is still opened every cycle.
 
+- A map click that opened the shop (a player, 2026-12-15, a shadow mission: "it ends up in the
+  shop (clicks the shop instead of the mission), both are quite close to each other ... this
+  repeats several times"; fixed the same day, see MEASUREMENTS.md 2026-12-15): the HUD counters'
+  buttons take clicks below what they draw, and a mission icon 11 px under the honor "+" was
+  clicked. The shop, a view over the whole client, was read as an unknown popup and tapped twice
+  beside it (on a deal), then left to the runner's recovery, and the next visit clicked the same
+  spot. Now icons are clicked 21 px under the counters at least (the others in the pass with the
+  map dragged down); a click or a Start that opens a view over the map (map_close.over_map: a
+  strip of the centre's look around the tap beside, and the centre itself) has it closed by its
+  own X only, never tapped elsewhere (nothing tapped when no X reads); the spot is left alone
+  6 h, a mission whose Start did it 30 min (MapStartState.ini [Held], kept through the memory's
+  reset). Still to do: which HUD button opened the shop for the player (their log lines and
+  diagnostics mission-click-other-screen.png / mission-popup-unread.png would tell); the reach
+  of the counters' buttons below their drawing measured live (one click a few px lower at a
+  time, on the honor and gems "+"); a view whose strip keeps the map's pattern (none among the
+  144 screens measured) would still be tapped beside. Report G8N62Y's case (a fitted map 180 px
+  above its place, its alignment off for the run) now leaves its Doomfire mission, whose icon
+  shows 6 px inside the counters' reach in the pass with the map dragged down: when that pass
+  leaves a label only for the HUD guard, drag the map MAP_NORTH_DRAG_DY further, detect, click
+  and drag back (needs a live measurement of how far the north edge drags). A view that opens
+  more than LATE_MS (3 s) after its click is seen at a later read (the check before a next
+  click, or that click's own read or wait) and taken for the screen of the last click before
+  that read, not always its own: with the labels that click's spot alone (its own when the check
+  before the next click sees it), in the fixed list the points clicked less than LATE_MS before
+  the last read that showed nothing (its own among them while that read came less than LATE_MS
+  after its click). A view a Start opens after its popup has gone (more than about 0.65..0.75 s
+  after the Start, in both timings: the Start's wait ends at the first confirmed read of the map
+  as before) is not seen as the Start's: the mission is taken as started and not held, and the
+  view is left open when map_start returns or, from about 3 s (1 s in fast timing), taken for
+  the next click's screen (that spot held 6 h). Left open, it is closed by its X at map_redeem's
+  clear only when the map has not moved since the Start's click; after a drag (the Start's pass
+  dragged, a north point of the fixed list, in fast timing the next pass's drag when troops are
+  left) it goes as after a north point (below): the drag back, and that pass's clicks, pressed
+  on it, the clear blind to it, claim_campaign's first tap on it. One that opens before a north
+  point's drag, or late after a drag (Watch.ref None: the drag drops the look before the click),
+  is not seen before the drag and the click, which go onto it (the real troop probe ends the
+  search on it); after a north point of the fixed list, one that opens between its wait
+  (LATE_MS) and the troops' probe is left open with nothing held, map_redeem's clear does not
+  see it either, and claim_campaign's first tap, the campaign icon on a deal card of the shop,
+  lands on it (3.05..3.8 s after the click on the bench; keeping the look taken before the north
+  drag as the reference after the drag back would settle it, once a live check shows the drag
+  back puts the map exactly back). The drag back of a pass that stopped on a view that stays is
+  still sent (a press on a deal card's edge). A north point whose drag showed a popup waits for
+  the second round, and in the second for the next visit. Desktop notifications (second to seventh
+  reviews): a screen a click or a Start opens over the map is waited on for about 7..8 s
+  (NOTE_POLLS: 6.55 s of waits and their reads; about 4 s of polls once a mission popup reads)
+  before it is taken for a view, so a notification shown longer over the strip and the band (a
+  stack at the bottom right 0.56..0.6 of the client's height or more on a small window at 125 %
+  and up, one at the top right from 0.23 of it at 150 % and up) still reads as one: the spot
+  held 6 h or the mission 30 min, the map's own X tapped (or, under a top-right notification, no
+  X read: the map section stops); one over the place of the popup the click opened hides it, the
+  popup's X read as the view's (closed unstarted, the spot held; when it outlasts that close
+  too, the map section stops, at 1366x697 after a tap on the map's own X). Only one that slides
+  in after the look before the click goes unseen: one already in the look before a pass's first
+  click (the visit's, or after a drag or a north point), and so in every look after it (the
+  check before a click sees no change), reads as a view the same way after whichever click of
+  the pass it goes (at that click's read or wait, or the check before the next; in the fixed
+  list, clicks about 1 s apart, a 5 s toast goes after any of the first five; before this change
+  at once), also within the wait that ends the fixed list (LATE_MS after its last click: the
+  last points held 6 h, the map's X tapped); after a Start the section stops (the mission not
+  counted: two taps beside on the map, or the mission held 30 min as a view's; or, gone once the
+  Start's wait has read the map as before, the mission taken as started and the section stopped
+  at the check after it, nothing tapped or held). One that slides in between a click and its
+  Start (or over a popup that opened late and was read once it showed) and outlasts the Start's
+  wait (about 5 s) leaves the map unread after the popup went: the started mission not counted,
+  a tap beside on the map ("the popup stayed open after Start"; a second tap when it outlasts
+  that close's wait too, and the section stopped when it outlasts the second's; the wait for a
+  notification there too, when no view reads, would settle it). A notification already over the
+  strip when the look on a late start popup is taken, and gone by the first check that the popup
+  went, makes the strip read covered against that look for good: the mission held 30 min and not
+  counted, the map's X tapped (a 5 s toast leaves a window of about 1.65 s in safe timing,
+  0.85 s in fast). A mission popup closed under a notification gets no wait for it (map_close):
+  one at the top right at 175 % that hides its X leaves nothing safe to tap, so the map section
+  stops at once, nothing tapped (0.3.37 tapped beside it and closed it; also for a late one read
+  in the wait for a notification), and a stack still over the strip and the band about 5.5 s
+  after the X tap (6.5 s at reads of 25 ms: once no panel shows, the close's wait confirms each
+  of its 12 reads; shown 9 s, 6.5 s in fast timing) reads as a view: the map's own X is tapped
+  (1366x697 on the bench), or with no X read the map section stops (a wait for a notification in
+  map_close, before it gives up or takes an X for a view's while the strip reads covered, would
+  settle both). Each of these but the first (a notification shown longer than the wait, read as
+  a view) has a strict xfail test in tests/test_map_other_screen.py. A mirror strip on the
+  client's left, which no corner notification reaches, would settle most of them (it changes
+  look_of and the fixtures). map_redeem's views (after a tap on the mission list or a speed-up)
+  and map_clear's are closed with no wait at all. A wait cut short by a Stop or the mouse
+  guard's new cycle (a click's or a Start's wait for a notification, a Start's wait from its
+  press on) holds its point as a view's (a click's spot 6 h, in the fixed list with the points
+  clicked less than LATE_MS before; a Start's mission 30 min), even when only a notification
+  covered the map or the Start did start its mission; the hold is said ("cut short") and best
+  effort (one that cannot be written lets the cut through). A view the player closes during the
+  mouse guard's pause, the bot then told to continue, reads as a notification that went: its
+  spot not held, clicked again (a pause count on InputGuard compared around the wait would
+  tell). Under those heights a notification over the band is read as unknown and tapped beside
+  once, as before this change: at mid-height, so on the notification itself once it is taller
+  than about 0.47 of the client's height (342 px at 1280x720 at 150 %; its app may come to the
+  front). The Squad popup's dim under a notification over the strip (from about 235 px light,
+  400 dark, at the bottom right at 1920x1009) reads as a view, its spot held 6 h: closed by its
+  own X when the notification outlasts the wait (the X read on a real capture; the bench's dim
+  draws none), tapped beside (outside its frame) once it has gone. A start popup that goes 3.6 s
+  or more after its Start gets a tap on its X once it has gone (on the map at about (1498, 203);
+  before this change too).
+
 - Activity overlay not visible on Windows (owner, 2026-09-07): the log says "overlay ready
   (capture-safe: True)" and the panel hides for clicks under it, so it exists but the owner
   never sees it over the game; to check on the Windows machine (topmost / click-through

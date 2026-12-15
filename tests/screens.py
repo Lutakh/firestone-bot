@@ -792,6 +792,10 @@ class Scene:
     def on_read(self) -> None:
         """The bot is about to read the client (Game.client_image), not a thumbnail."""
 
+    def troops_shown(self) -> bool:
+        """The map's idle-troops probe (atlas.MAP_TROOP_IDLE): squads enough for a start."""
+        return self.idle >= self.squads
+
     def grab(self, r: Rect) -> np.ndarray:
         """mss's grab, black off the screen; BGR (the bot reads the first three channels of
         mss's BGRA only)."""
@@ -934,7 +938,8 @@ class SceneGame(Game):
     def found(self, p, variation=None) -> bool:
         s = self.scene
         if p is atlas.MAP_TROOP_IDLE:
-            return s.idle >= s.squads
+            s.tick()
+            return s.troops_shown()
         if p is atlas.MR_NO_MISSIONS:
             return s.no_missions_probe and not s.list_queue
         if p is atlas.MR_MISSION_DONE:
@@ -1161,3 +1166,106 @@ class AfterOkay(Scene):
         super().press(x, y)
         if self.claimed > claimed and self.then is not None and self.due is None:
             self.due = self.now() + self.delay
+
+
+# --- a view over the whole client: the shop --------------------------------------------------
+VIEW_FIXTURE = Path(__file__).parent / "fixtures" / "shop-dec15.npz"
+_VIEW: dict | None = None
+
+
+def view_fixture() -> dict:
+    """The shop's Daily deals as the owner's 1920x1009 client showed it (captures/shop_now.png,
+    2026-12-15): its body at a quarter of the size (block means) and its X area as cut."""
+    global _VIEW
+    if _VIEW is None:
+        with np.load(VIEW_FIXTURE) as z:
+            _VIEW = {k: z[k] for k in z.files}
+    return _VIEW
+
+
+class ViewScene(Scene):
+    """A scene where a map click (a `queue` entry VIEW) or the Start of a start popup
+    (`start_opens`) opens a view over the whole client, the shop: its body stretched over
+    the client, its X anchored to the top-right corner at the canvas scale, like the
+    game's. Only its X closes it (back to the map, or to the popup under it with
+    `back_to_popup`); every other tap on it is a fault (a deal card, a price button). With
+    `no_x` its X is not drawn."""
+
+    VIEW = "shop"
+
+    def __init__(self, *a, start_opens=False, back_to_popup=False, no_x=False, **k):
+        super().__init__(*a, **k)
+        self.start_opens = start_opens
+        self.back_to_popup = back_to_popup
+        self.no_x = no_x
+        self.views = self.view_closed = 0
+        self._back: str | None = None
+
+    def x_box(self) -> SBox:
+        """The X's ring on the client (the cut's middle: client (1846, 52) at 1920x1009)."""
+        x1, y1, x2, y2 = (int(v) for v in view_fixture()["x_rect"])
+        k = k_of(self.w, self.h)
+        cx = self.client.x + self.w - (REF_W - (x1 + x2) / 2) * k
+        cy = self.client.y + (y1 + y2) / 2 * k
+        r = 34 * k
+        return SBox(cx - r, cy - r, cx + r, cy + r)
+
+    def client_image(self, popup: str | None) -> np.ndarray:
+        if popup != self.VIEW:
+            return super().client_image(popup)
+
+        def draw():
+            v = view_fixture()
+            body = v["body"]
+            rows = np.clip(((np.arange(self.h) + 0.5) * REF_H / self.h / 4).astype(int), 0, 251)
+            cols = np.clip(((np.arange(self.w) + 0.5) * REF_W / self.w / 4).astype(int), 0, 479)
+            img = body[rows][:, cols].copy()
+            if not self.no_x:
+                x1, y1, x2, y2 = (int(n) for n in v["x_rect"])
+                k = k_of(self.w, self.h)
+                tw, th = max(1, round((x2 - x1) * k)), max(1, round((y2 - y1) * k))
+                tx, ty = round(self.w - (REF_W - x1) * k), round(y1 * k)
+                cut = resample(v["x"], 0.0, 0.0, 1 / k, tw, th, self.mode)
+                img[ty : ty + th, tx : tx + tw] = np.rint(cut).clip(0, 255).astype(np.uint8)
+            return img
+
+        return _cached(self._key("client", popup, self.no_x), draw)
+
+    def _open(self, popup: str | None) -> None:
+        if popup == self.VIEW:
+            self.views += 1
+        super()._open(popup)
+
+    def troops_shown(self) -> bool:
+        # the view hides the map's HUD: the real probe misses on the 9 pages of the shop, the
+        # token shop and the 5 of the Rift shop captured (captures/, review of 2026-12-15)
+        return self.popup != self.VIEW and super().troops_shown()
+
+    def press(self, x: int, y: int) -> None:
+        if self.popup == self.VIEW:
+            self.tick()
+            source = self.source or "screen"
+            self.events.append((source, x, y, self.VIEW))
+            if source != "screen":
+                self.faults.append(f"{source} click on the {self.VIEW} at ({x}, {y})")
+            elif not self.no_x and self.x_box().contains(x, y):
+                self.view_closed += 1
+                back, self._back = self._back, None
+                self._open(back)
+            else:
+                self.faults.append(f"a tap on the {self.VIEW} at ({x}, {y})")
+            return
+        popup = self.popup
+        if (
+            self.start_opens
+            and popup is not None
+            and self.source is None
+            and not self.stuck
+            and any(b.contains(x, y) for b in self.part("start", popup))
+        ):
+            self.tick()
+            self.events.append(("screen", x, y, popup))
+            self._back = popup if self.back_to_popup else None
+            self._open(self.VIEW)
+            return
+        super().press(x, y)

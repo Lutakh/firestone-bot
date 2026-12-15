@@ -35,6 +35,16 @@ class FakeState:
     def save(self):
         pass
 
+    # the points held after another screen opened (none here: tests/test_map_other_screen.py)
+    def is_held(self, kind, x, y, now):
+        return False
+
+    def hold(self, kind, x, y, seconds, now):
+        raise AssertionError("no other screen opens here")
+
+    def unmark(self, x, y):
+        self.clicked.discard((x, y))
+
 
 class FakeGame:
     """Idle troops until `troops_until` mission starts; a mission list per drag offset."""
@@ -79,6 +89,9 @@ class FakeGame:
     def now(self):
         return 0.0
 
+    def wall_time(self):
+        return 1.8e9
+
     def _front(self):
         if self.offset and self.away:
             if self.away == "once":
@@ -103,7 +116,7 @@ class FakeGame:
         self.log.append(("drag", y1 - y0))
 
     # the popup's side, as map_start's helpers would find it
-    def open_mission(self, g, before=None, what="the mission click"):
+    def open_mission(self, g, before=None, what="the mission click", on_other=None):
         if not self.popup:
             return map_start.NOTHING  # before a click: nothing left open
         if self.stuck:

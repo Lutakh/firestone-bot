@@ -169,13 +169,58 @@ def _north_game(dy=0):
 def test_a_mission_at_the_north_edge_is_found_under_the_hud_counters(monkeypatch):
     """The label sat at client y 89, above the old area (top 160 = client 129): every cycle
     the bot dragged the map, saw nothing and searched again, for hours. The counters above it
-    read as labels too and stay out (they end at client y 45)."""
+    read as labels too and stay out (they end at client y 45). Its icon there (client y 72,
+    16 px under the counters' drawing) is now within the reach of their buttons
+    (MAP_DETECT_HUD_BOTTOM since 2026-12-15) and left. That map was fitted (0.934) and 180 px
+    above its place, its alignment off for the run: the mission is lost while it stays off
+    (aligned, its icon shows at about y 250 in that pass; review of 2026-12-15)."""
     g, vp = _north_game()
+    x1, y1, x2, y2 = map_detect.atlas.MAP_DETECT_AREA
+    assert len(map_detect.find_labels(g.region_image((x1, y1, x2, y2)), 1.0)) == 1
+    assert map_detect.find_missions(g) == []  # its icon within the counters' reach
+    monkeypatch.setattr(map_detect.atlas, "MAP_DETECT_HUD_BOTTOM", 92)  # 0.3.37's guard
     ((x, y),) = map_detect.find_missions(g)
     sx, sy = vp.to_screen(x, y, map_detect.atlas.ANCHOR_CENTER)
     assert abs(sx - 1293) <= 1 and 60 <= sy <= 80  # the volcano icon, above its label
     monkeypatch.setattr(map_detect.atlas, "MAP_DETECT_AREA", (100, 160, 1700, 960))
     assert map_detect.find_missions(g) == []  # 0.3.35's area
+
+
+# The label of the fixture alone, with the island around it (client x 1260..1330, y 75..104).
+NORTH_LABEL = NORTH[55:84, 70:140]
+
+
+def test_the_north_edge_mission_is_clicked_on_the_map_in_place():
+    """On the owner's canvas-scaled map in place, the detection pass with the map dragged
+    down shows the Doomfire icon at client y 215 (docs/MEASUREMENTS.md: y -5 in place): its
+    label pasted there, 144 px lower than report G8N62Y's, is clicked, far under the
+    counters."""
+    g, vp = _sea_game(1920, 1017, [(NORTH_LABEL, 1260, 75 + 144)])
+    ((x, y),) = map_detect.find_missions(g)
+    sx, sy = vp.to_screen(x, y, map_detect.atlas.ANCHOR_CENTER)
+    assert abs(sx - 1293) <= 1 and 205 <= sy <= 225
+
+
+@pytest.mark.parametrize("w,h", [(1920, 1009), (1920, 1080), (3840, 2018), (3840, 2160)])
+def test_an_icon_just_under_the_counters_is_left_at_every_size(w, h):
+    """The counters' buttons take clicks below what they draw (client y 14..56 at 1920x1009,
+    top-right anchored): a shadow mission whose icon sat 11 px under the honor "+" was
+    clicked and the shop opened (a player, 2026-12-15: an icon label-detected at the "2 Squad"
+    point (1533, 98) sits at client y 67 there). An icon 15 px under the counters (scaled) is
+    left at every size, one 30 px under is clicked."""
+    vp = Viewport(Rect(0, 0, w, h))
+    k = round(vp.rel_scale)  # 1 or 2: the labels drawn at the map's scale
+    drawn = vp.to_screen(1533, 56 + 31, (1.0, 0.0))[1]  # the counters' drawn bottom
+    to_icon = map_detect.atlas.MAP_LABEL_TO_ICON * vp.rel_scale
+    for under, kept in ((15, False), (30, True)):
+        img = np.empty((40 * k, 80 * k, 3), np.uint8)
+        img[:] = SEA
+        for i in range(4):
+            _digit(img, 4 * k + i * 16 * k, 4 * k, w=12 * k, h=18 * k)
+        # the label's centre (y 4k + 9k in the paste) `to_icon` under the icon's spot
+        top = round(drawn + under * k + to_icon - 13 * k)
+        g, _vp = _sea_game(w, h, [(img, 1500 * k, top)])
+        assert bool(map_detect.find_missions(g)) == kept, (w, h, under)
 
 
 def test_a_label_whose_icon_is_under_a_counter_is_left():
@@ -215,7 +260,8 @@ def test_a_label_whose_icon_is_under_the_info_button_is_left():
     img[:] = SEA
     _label(img, 10, 10)  # client centre x 592 once pasted at x 552
     _label(img, 711, 10)  # client centre x 1293
-    g, vp = _sea_game(1920, 1009, [(img, 552, 66)])
+    # icons at client y 79: under the counters' reach (77) but above the "i"'s (81)
+    g, vp = _sea_game(1920, 1009, [(img, 552, 78)])
     ((x, y),) = map_detect.find_missions(g)
     assert abs(vp.to_screen(x, y, map_detect.atlas.ANCHOR_CENTER)[0] - 1293) <= 1
 

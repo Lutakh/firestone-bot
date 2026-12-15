@@ -171,8 +171,9 @@ def _moved(before: np.ndarray, img: np.ndarray) -> tuple[float, bool]:
     """The share of the centre's blocks that moved from the look `before` to `img`'s
     (map_close.changed's measure), and map_close.changed's answer."""
     now = map_close.look_of(img)
-    share = float((np.abs(now - before).mean(axis=2) > map_close.LOOK_LEVELS).mean())
-    return share, map_close.changed(before, now)
+    cols = map_close.LOOK_GRID[1]  # the band's blocks (the strip's follow: map_close.covered)
+    moved = np.abs(now[:, :cols] - before[:, :cols]).mean(axis=2) > map_close.LOOK_LEVELS
+    return float(moved.mean()), map_close.changed(before, now)
 
 
 def test_every_popup_at_every_shape(scene):
@@ -194,6 +195,8 @@ def test_every_popup_at_every_shape(scene):
         if drawn.popup:
             share, changed = _moved(before, img)
             assert share >= 2 * map_close.LOOK_CHANGED and changed, (look, share)
+            # a popup on the map, not a view over it: closed beside it when not read
+            assert not map_close.covered(before, map_close.look_of(img)), look
         if look in SOME and not some:
             continue
         popup = mp.read(img)

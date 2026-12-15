@@ -253,6 +253,10 @@ class Game:
         """The clock sleep() runs on, in seconds (time.monotonic): durations between calls."""
         return time.monotonic()
 
+    def wall_time(self) -> float:
+        """The wall clock, in seconds (time.time): times kept in a file, across restarts."""
+        return time.time()
+
     def sleep(self, ms: float) -> None:
         end = time.monotonic() + ms / 1000 * self.time_scale
         while True:
