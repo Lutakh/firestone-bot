@@ -1220,10 +1220,16 @@ Shadow missions came with game 8.2.2 (2024-11-12): 2 squads, about 7 h. Client p
   with the panel right-anchored, Dragon Blood (at 1366x697, 1920x1032 and 2560x1302; at 16:9 its
   green button read only on its edge). Read at four places (centre or right, centre or bottom),
   the marker still missed a panel anchored to the top at 1440x829, 1920x1111 and 2880x1658
-  (aspects 1.72 to 1.75), where the green button still read. It is now read at six (centre or
-  right across; top, centre or bottom down), each needed on the bench that draws the panel with
-  each anchor (tests/test_alchemist_free.py): the top ones for a panel anchored to the top at
-  1920x1100 and 1440x829, the centre-row ones for one anchored to the centre row at 2560x1529,
-  the bottom ones for one anchored to the bottom at 1600x1000 and 2560x1529. No complete slot
-  drawn there next to idle ones reads a marker. Both reviews' own tests, drawing the owner's
-  capture, pass.
+  (aspects about 1.71 to 1.75; 1680x979 too, a 1680x1050 screen with the window maximised),
+  where the green button still read. Read at its own anchor, the green button fell past a
+  centred panel's Strange Dust and Exotic Coins buttons at aspects about 2.03 to 2.12
+  (2880x1369, 1920x920, 2200x1080), off them once the read is shifted past about 61 and 65
+  logical px, while their start points, nearer the buttons' middles, stayed on them up to about
+  110 and 102 (their green bodies end at x 1396 and 1743 on the owner's capture), so the start
+  click collected a complete slot with the switch off (0.3.38 did the same). Both are now read
+  at six (centre or right across; top, centre or bottom down), each needed on the bench that
+  draws the panel with each anchor (tests/test_alchemist_free.py): the top ones for a panel
+  anchored to the top at 1920x1100 and 1440x829, the centre-row ones for one anchored to the
+  centre row at 2560x1529, the bottom ones for one anchored to the bottom at 1600x1000 and
+  2560x1529. No complete slot drawn there next to idle ones reads a marker, and every green read
+  finds its button. The reviews' own tests, drawing the owner's capture, pass.

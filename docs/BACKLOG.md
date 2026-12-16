@@ -218,13 +218,18 @@
   or Exotic Coins slot's marker was read 63 px off while its wide green button still read, and
   the slot was left unstarted (first review of the fix); read at four places, the marker still
   missed every slot of a panel anchored to the top on clients a little taller than 16:9
-  (1440x829; second review). It is now read wherever the panel's anchor may put it: across at
-  the centre or the right (not the left: the panel lies on the screen's right half), down at the
-  top, the centre or the bottom. A marker missed at all six places would still leave an idle
-  slot unstarted while the switch is off (the status line says complete; one capture per slot
-  and session); a complete slot showing the marker's yellow at one of them would be collected by
-  the start click, as before the fix (a neighbour's marker falls on one of them at aspects about
-  2.55 to 2.63 and 3.24 to 3.32, between 21:9 and 32:9).
+  (1440x829; second review); read at its own anchor, the green button fell past a centred
+  panel's Strange Dust or Exotic Coins button on clients a little wider than 2:1 (aspects about
+  2.03 to 2.12: 2880x1369, a 2880x1440 screen with the window maximised, or 1920x920 and
+  2200x1080 windows) while the start point, nearer the button's middle, stayed on it, and the
+  start click still collected the experiment (third review; 0.3.38 did the same). Both are now
+  read wherever the panel's anchor may put them: across at the centre or the right (not the
+  left: the panel lies on the screen's right half), down at the top, the centre or the bottom. A
+  marker missed at all six places would still leave an idle slot unstarted while the switch is
+  off (the status line says complete; one capture per slot and session); a complete slot showing
+  the marker's yellow at one of them would be collected by the start click, as before the fix (a
+  neighbour's marker falls on one of them at aspects about 2.55 to 2.63 and 3.24 to 3.32,
+  between 21:9 and 32:9).
 
 - A fullscreen game picture between black bars (report 89H9TQ, fixed 2026-12-16): that player's
   game, in fullscreen on a 1920x1080 screen, drew a 1920x1010 picture between two black bars
@@ -377,17 +382,22 @@
   client (the mailbox delete button clicked beside on the Mac; fixed with `ANCHOR_CENTER` on the
   mail entries). Every atlas point inside a centred dialog with x < 640 or x > 1280 and no
   explicit anchor has the same latent error: audit them (the events list, event page, battle
-  pass, character page, chest dialog, alchemist, guardian, tavern, arena, engineer, research
-  popup were given centre anchors as they were hit). The alchemist's slots (2026-12-16): Dragon
-  Blood's entries take the centre anchor, Strange Dust's and Exotic Coins' the right one
-  (Strange Dust's button crop, read corner by corner, the centre one at its left edge, x 1196),
-  the markers the centre row and the buttons and start points the bottom one. The panel is
-  likely centred: the 1280x720 run of 2026-09-03 logged a coin experiment collected, which fits
-  an idle Exotic Coins slot read as complete (its marker missed, its green button read, and the
-  collect click started it), and the mailbox, a panel across the canvas, is centred at every
-  client shape measured (vision/mailbox.py). Then at 16:9 Strange Dust's and Exotic Coins' reads
-  and clicks are 63 px off (their wide buttons still take the clicks), and on clients taller
-  than 16:9 (up to 16:9 the rows are one place) the start points fall lower on the panel by (h -
+  pass, character page, chest dialog, guardian, tavern, arena, engineer, research popup were
+  given centre anchors as they were hit). The alchemist's slots (2026-12-16): Dragon Blood's
+  entries take the centre anchor, Strange Dust's and Exotic Coins' the right one (Strange Dust's
+  button crop, read corner by corner, the centre one at its left edge, x 1196), the markers the
+  centre row and the buttons and start points the bottom one. The panel is likely centred: the
+  1280x720 run of 2026-09-03 logged a coin experiment collected, which fits an idle Exotic Coins
+  slot read as complete (its marker missed, its green button read, and the collect click started
+  it), and the mailbox, a panel across the canvas, is centred at every client shape measured
+  (vision/mailbox.py). Then Strange Dust's and Exotic Coins' reads and clicks are 63 px off at
+  16:9 (their wide buttons still take the clicks) and 0.5 (1009 w / h - 1920) logical px off on
+  wider clients: at 21:9 (3440x1440 and 3840x1600, or 2560x1009 and 3440x1369, a 21:9 screen
+  with the window maximised) Strange Dust's start and collect points fall on Exotic Coins'
+  button (x 1531 to 1606 on the panel; its green body spans x 1528 to 1743), where a click would
+  start or collect Exotic Coins' experiment whether the user runs it or not, the switch on or
+  off, and Exotic Coins' fall past it (third review of the switch's fix). On clients taller than
+  16:9 (up to 16:9 the rows are one place) the start points fall lower on the panel by (h -
   0.5625 w) / 2 client px: 9 logical px at 1920x1100, where they still land within the buttons
   (Strange Dust's on its dark lower edge; the Start button spans y 731 to 801), 23 at 1920x1129,
   where Strange Dust's falls under its button, 56 at 1600x1000 and 213 at 1280x1024, where none

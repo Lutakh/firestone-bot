@@ -129,6 +129,35 @@ def test_unrecognised_running_button_is_logged_once_and_never_clicked():
     assert "button orange" in g.lines[-1]
 
 
+@pytest.mark.parametrize("collect", [True, False])
+@pytest.mark.parametrize("gem", [None, GEM], ids=["free", "paid"])
+def test_a_speed_up_drawn_after_the_first_read_gets_no_start_click(collect, gem):
+    """The button read without a Speed up and the brown timer missed, then the Speed up drawn
+    by the second read: no start click lands on it, free or paid, the switch on or off."""
+    g = FakeGame([_button(False), _button(True, gem)], collect=collect)
+    alchemist._start(g, SLOT, collect=collect)
+    assert g.clicks == []
+
+
+def test_the_start_reads_a_free_button_twice_more_before_completing_it():
+    """A Speed up the start reads free is read twice more before its click: a gem drawn late
+    keeps it unclicked."""
+    g = FakeGame([_button(True), _button(True), _button(True, GEM)])
+    alchemist._start(g, SLOT, collect=True)
+    assert g.clicks == []
+    assert "is running" in g.lines[-1]
+
+
+@pytest.mark.parametrize("name, orange, brown", [("running", False, True), ("free", True, False)])
+def test_running_and_free_captures_are_kept_once_per_slot(name, orange, brown):
+    """An unrecognised running button's capture and a free completion's: one per slot and
+    session, each slot's under its own key."""
+    g = FakeGame([_button(orange)], in_progress=brown)
+    for slot in (SLOT, atlas.ALCHEMY_SLOTS[1], SLOT):
+        alchemist._start(g, slot, collect=True)
+    assert g.captures == [f"alchemy-{name}-dragon.png", f"alchemy-{name}-strange.png"]
+
+
 def test_idle_slot_is_started():
     g = FakeGame([_button(False)], in_progress=False)
     alchemist._start(g, SLOT, collect=True)
@@ -206,14 +235,22 @@ class Lab(FakeGame):
         self.states = dict(states)  # slot name -> "idle", "complete", "free" or "paid"
         self.settings.set("Coin", "1")  # the three slots run
         self.done_at = []  # (slot name, what a click did)
+        self.screens = []  # require_screen's arguments
+        self.parked = set()  # the pointer at each read made before the first start click
 
     def focus(self):
         pass
 
     def require_screen(self, *a, **k):
-        pass
+        self.screens.append((a, k))
+        self.pointer = atlas.Point(0, 0)  # wherever the user may have moved it
+
+    def _read_at(self):
+        if not any(line.startswith("Starting") for line in self.lines):
+            self.parked.add(self.pointer)
 
     def found(self, probe):
+        self._read_at()
         slot, kind = PROBES[probe.name]
         state = self.states[slot.name]
         return {
@@ -224,6 +261,7 @@ class Lab(FakeGame):
         }[kind]
 
     def region_image(self, rect):
+        self._read_at()
         state = next(self.states[s.name] for s in atlas.ALCHEMY_SLOTS if s.button == rect)
         if state.startswith("paid"):
             return _button(True, GEM)
@@ -244,6 +282,10 @@ def _visit(monkeypatch, states, collect):
     monkeypatch.setattr(alchemist, "big_close", closed.append)
     alchemist.alchemist(lab)
     assert closed == [lab]
+    # the alchemist's screen required (a click by position on a town that is not open lands
+    # anywhere, 2026-09-09), the slots read with the pointer parked off them until a start
+    assert lab.screens == [((atlas.TOWN_ALCHEMIST, atlas.DIALOG_CLOSE_X), {"via_town": True})]
+    assert lab.parked == {atlas.ALCHEMY_PARK}
     return lab
 
 
@@ -272,6 +314,14 @@ def test_a_visit_with_collect_on_collects_then_starts_every_slot(monkeypatch):
         ("Exotic Coins", "started"),
     ]
     assert set(lab.states.values()) == {"paid"}
+    assert lab.lines == [  # the status lines the logs are counted by (MEASUREMENTS)
+        "Dragon Blood experiment is complete",
+        "Exotic Coins alchemy is not running",
+        "Strange Dust experiment is free to complete",
+        "Starting Dragon Blood experiment",
+        "Starting Strange Dust experiment",
+        "Starting Exotic Coins experiment",
+    ]
 
 
 @pytest.mark.parametrize("paid", ["paid", "paid-unread"])
@@ -287,6 +337,15 @@ def test_a_visit_with_collect_on_never_clicks_a_paid_speed_up(monkeypatch, paid)
         ("Exotic Coins", "started"),
     ]
     assert lab.states["Dragon Blood"] == paid
+    orange, gem = alchemist.button_shares(_button(True, GEM))
+    shares = f"button orange {orange:.2f}, gem {gem:.3f}"
+    assert lab.lines == [
+        "Strange Dust experiment is complete",
+        "Exotic Coins experiment is free to complete",
+        f"Dragon Blood experiment is running, its speed-up costs gems ({shares})",
+        "Starting Strange Dust experiment",
+        "Starting Exotic Coins experiment",
+    ]
 
 
 @pytest.mark.parametrize("collect", [True, False])
@@ -340,7 +399,8 @@ PANELS = {
     "bottom-right": (atlas.RIGHT, atlas.BOTTOM),
 }
 # The rows part on clients taller than 16:9 only, each from the next by (h - 0.5625 w) / 2
-# client px; the columns part at every shape but the 1920:1009 one.
+# client px; the columns part at every shape but the 1920:1009 one, on clients wider than 16:9
+# by 0.5 (1009 w / h - 1920) logical px.
 SHAPES = [
     (1920, 1009),
     (1920, 1080),
@@ -353,20 +413,12 @@ SHAPES = [
     (1600, 1000),  # the rows 56 px apart: only the bottom read finds a bottom panel's dot
     (1920, 1100),  # 9 px apart: a read a row below misses Dragon Blood's and Exotic Coins' dots
     (1440, 829),  # 1440x900, the window maximised: 12 px apart, more than the dot's height
+    (1680, 979),  # 1680x1050, maximised: 18 px apart
     (2560, 1529),  # 2560x1600, maximised: 31 px apart, the top and bottom reads both off the dot
+    (2880, 1369),  # 2880x1440 (2:1), maximised: a green read at the right falls past the button
+    (2432, 1080),  # the columns 176 px apart: a read at the left would fall on a neighbour's dot
 ]
-# The panel drawn higher than the bot's bottom-anchored green read, by more than about 40 px:
-# the button is not read, the slot is not taken for complete whatever its marker shows (and its
-# start point misses the button: BACKLOG, Dialog content anchors).
-DEAD = {
-    ((1600, 1000), "centred"),
-    ((1600, 1000), "right"),
-    ((1600, 1000), "top"),
-    ((1600, 1000), "top-right"),
-    ((2560, 1529), "top"),
-    ((2560, 1529), "top-right"),
-}
-CASES = [(w, h, p) for w, h in SHAPES for p in PANELS if ((w, h), p) not in DEAD]
+CASES = [(w, h, p) for w, h in SHAPES for p in PANELS]
 IDS = [f"{w}x{h}-{p}" for w, h, p in CASES]
 
 
@@ -411,11 +463,12 @@ def test_an_idle_slot_is_started_with_collect_off_wherever_the_panel_is_anchored
     an idle slot missed off the 1920:1009 shape while its wide green button still read, and the
     switch off left the slot unstarted (Strange Dust and Exotic Coins at 16:9 with the panel
     centred, every slot at 1440x829 with the panel at the top). It is read wherever the panel's
-    anchor may put it. The green button reads in every case, so the marker decides."""
+    anchor may put it, and so is the green button, which reads in every case: the marker
+    decides."""
     img, vp = _panel(w, h, PANELS[panel])
     for slot in atlas.ALCHEMY_SLOTS:
         g = Screen(img, vp)
-        assert g.found(slot.complete), slot.name
+        assert alchemist._green(g, slot), slot.name
         alchemist._start(g, slot, collect=False)
         assert g.clicks == [slot.start], (slot.name, g.lines[-1])
 
@@ -423,7 +476,8 @@ def test_an_idle_slot_is_started_with_collect_off_wherever_the_panel_is_anchored
 @pytest.mark.parametrize("w, h, panel", CASES, ids=IDS)
 def test_a_complete_slot_is_left_with_collect_off_next_to_idle_ones(w, h, panel):
     """A complete slot, its green button read and no marker read at any of the six places
-    (its neighbours' are 347 px away), is left as is; the idle slots beside it are started."""
+    (its neighbours' are 347 px away; at 2432x1080 a read at the left anchor would fall on one),
+    is left as is; the idle slots beside it are started."""
     for done in atlas.ALCHEMY_SLOTS:
         img, vp = _panel(w, h, PANELS[panel], complete={done.name})
         for slot in atlas.ALCHEMY_SLOTS:
@@ -433,3 +487,20 @@ def test_a_complete_slot_is_left_with_collect_off_next_to_idle_ones(w, h, panel)
                 assert g.clicks == [] and "complete, left as is" in g.lines[-1], slot.name
             else:
                 assert g.clicks == [slot.start], (done.name, slot.name, g.lines[-1])
+
+
+@pytest.mark.parametrize("w, h", [(2880, 1369), (1920, 920)])
+@pytest.mark.parametrize("panel", ["centred", "top", "bottom"])
+def test_a_complete_slot_is_left_where_its_own_green_read_falls_past_the_button(w, h, panel):
+    """The panel centred across, on clients a little wider than 2:1: Strange Dust's and Exotic
+    Coins' green button read at its own anchor (the right) falls past the button while the
+    start point, nearer the button's middle, stays on it, and the start click collected the
+    experiment with the switch off (third review of the switch's fix, 2026-12-16). The button
+    is read at the marker's six places."""
+    for done in atlas.ALCHEMY_SLOTS[1:]:
+        img, vp = _panel(w, h, PANELS[panel], complete={done.name})
+        g = Screen(img, vp)
+        sx, sy = vp.to_screen(done.start.x, done.start.y, done.start.anchor)
+        assert tuple(img[sy, sx]) == GREEN and not g.found(done.complete), done.name
+        alchemist._start(g, done, collect=False)
+        assert g.clicks == [] and "complete, left as is" in g.lines[-1], done.name

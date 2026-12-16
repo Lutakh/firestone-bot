@@ -13,9 +13,11 @@ complete or free experiment is left in its slot. The start point is on a complet
 green Collect button, so no start click is made there either: until 2026-12-16 that click
 collected what the switch had left (audit of the [Actions] switches). An idle slot's Start
 button is green too (the owner's captures): the idle slot's yellow marker tells them apart,
-as in the collect pass. The marker is read wherever the panel's anchor may put it
-(MARKER_ANCHORS): read at its own anchor, it missed an idle slot off the 1920:1009 shape while
-the slot's green button still read (reviews of the switch's fix, 2026-12-16).
+as in the collect pass. The marker and the green button are read wherever the panel's
+anchor may put them (PANEL_ANCHORS): read at its own anchor, the marker missed an idle slot
+off the 1920:1009 shape while the slot's green button still read, and the green button fell
+past a complete slot's button while the start point stayed on it (reviews of the switch's
+fix, 2026-12-16).
 """
 
 from __future__ import annotations
@@ -32,17 +34,20 @@ from firestone_bot.vision.probes import match_mask
 FREE, PAID, OTHER = "free", "paid", "other"
 CONFIRM_MS = 150  # a second read of a free button: a gem drawn late never passes for free
 
-# Where the idle marker is read. The slots sit in one panel, but the thirds rule anchors its
-# entries apart: Dragon Blood's to the centre and Strange Dust's and Exotic Coins' to the
-# right, the markers to the centre row and the buttons to the bottom one. Off the 1920:1009
-# shape those places part: across by 63 logical px at 16:9, down on clients taller than 16:9
-# only (9 px at 1920x1100, 56 at 1600x1000). A marker read at the wrong one misses while the
-# slot's wide green button still reads, and an idle slot would pass for a complete one
-# (reviews of the switch's fix, 2026-12-16). So the marker is read wherever the panel's
-# anchor may put it: across at the centre or the right (the panel lies on the screen's right
-# half), down at the top, the centre or the bottom. At the 1920:1009 shape the six places are
-# one, at other shapes as wide as 16:9 or wider two.
-MARKER_ANCHORS = (
+# Where the idle marker and the green button are read. The slots sit in one panel, but the
+# thirds rule anchors its entries apart: Dragon Blood's to the centre and Strange Dust's and
+# Exotic Coins' to the right, the markers to the centre row and the buttons to the bottom one.
+# Off the 1920:1009 shape those places part: across by 63 logical px at 16:9, down on clients
+# taller than 16:9 only (9 px at 1920x1100, 56 at 1600x1000). A marker read at the wrong one
+# misses while the slot's wide green button still reads, and an idle slot would pass for a
+# complete one. A green button read at the wrong one falls past a centred panel's Strange
+# Dust or Exotic Coins button on clients a little wider than 2:1 while the start point, nearer
+# the button's middle, stays on it, and the start click would collect a complete slot
+# (reviews of the switch's fix, 2026-12-16). So both are read wherever the panel's anchor may
+# put them: across at the centre or the right (the panel lies on the screen's right half),
+# down at the top, the centre or the bottom. At the 1920:1009 shape the six places are one, at
+# other shapes as wide as 16:9 or wider two.
+PANEL_ANCHORS = (
     (atlas.CENTER, atlas.CENTER),
     (atlas.RIGHT, atlas.CENTER),
     (atlas.CENTER, atlas.TOP),
@@ -90,16 +95,25 @@ def _key(slot: atlas.AlchemySlot) -> str:
     return slot.name.split()[0].lower()
 
 
+def _anywhere(g: Game, p: atlas.Probe) -> bool:
+    """`p` read wherever the panel's anchor may put it (PANEL_ANCHORS)."""
+    return any(g.found(dataclasses.replace(p, anchor=a)) for a in PANEL_ANCHORS)
+
+
 def _idle(g: Game, slot: atlas.AlchemySlot) -> bool:
-    """The idle slot's yellow marker, read wherever the panel's anchor may put it."""
-    p = slot.not_running
-    return any(g.found(dataclasses.replace(p, anchor=a)) for a in MARKER_ANCHORS)
+    """The idle slot's yellow marker."""
+    return _anywhere(g, slot.not_running)
+
+
+def _green(g: Game, slot: atlas.AlchemySlot) -> bool:
+    """The slot's green button: a complete slot's Collect, an idle slot's Start."""
+    return _anywhere(g, slot.complete)
 
 
 def _complete(g: Game, slot: atlas.AlchemySlot) -> bool:
     """A finished experiment waiting in its slot: the green button without the idle slot's
     yellow marker (an idle slot's Start button is green too)."""
-    return not _idle(g, slot) and g.found(slot.complete)
+    return not _idle(g, slot) and _green(g, slot)
 
 
 def _complete_free(g: Game, slot: atlas.AlchemySlot) -> None:
