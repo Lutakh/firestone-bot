@@ -1227,9 +1227,14 @@ Shadow missions came with game 8.2.2 (2024-11-12): 2 squads, about 7 h. Client p
   logical px, while their start points, nearer the buttons' middles, stayed on them up to about
   110 and 102 (their green bodies end at x 1396 and 1743 on the owner's capture), so the start
   click collected a complete slot with the switch off (0.3.38 did the same). Both are now read
-  at six (centre or right across; top, centre or bottom down), each needed on the bench that
-  draws the panel with each anchor (tests/test_alchemist_free.py): the top ones for a panel
-  anchored to the top at 1920x1100 and 1440x829, the centre-row ones for one anchored to the
-  centre row at 2560x1529, the bottom ones for one anchored to the bottom at 1600x1000 and
-  2560x1529. No complete slot drawn there next to idle ones reads a marker, and every green read
-  finds its button. The reviews' own tests, drawing the owner's capture, pass.
+  at six (centre or right across; top, centre or bottom down). On the bench that draws the panel
+  with each anchor (tests/test_alchemist_free.py) each place is needed for the marker: the top
+  ones for a panel anchored to the top at 1600x1000, 1920x1100, 1440x829, 1680x979 and
+  2560x1529, the centre-row ones for one anchored to the centre row at 1600x1000 and 2560x1529,
+  the bottom ones for one anchored to the bottom at 1600x1000 and 2560x1529. The green needs the
+  centre column for a panel centred across at 2880x1369, 1920x920 and 2432x1080 (no read in the
+  right column finds Exotic Coins' button there, nor any slot's at the first two), and a single
+  place only for Strange Dust at 1600x1000 with the panel in the right column (the right
+  column's read in the panel's row). No complete slot drawn there next to idle ones reads a
+  marker, and each slot's green button is read in every case. The reviews' own tests, drawing
+  the owner's capture, pass.

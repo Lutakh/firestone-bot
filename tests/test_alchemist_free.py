@@ -1,6 +1,8 @@
 """The alchemist's free Speed up is told from the paid one by the gem icon, and the button,
 not the brown timer pixel, decides whether a running experiment may be clicked."""
 
+from pathlib import Path
+
 import numpy as np
 import pytest
 
@@ -13,6 +15,7 @@ from firestone_bot.vision.probes import color_rgb, pixel_search_in
 from firestone_bot.vision.viewport import Viewport
 
 GEM = (0x9D, 0x00, 0x9F)  # measured gem purple 0x9F009D (BGR)
+OFF = "('Collect finished experiments' is off)"
 
 
 def _button(orange: bool, gem=None, scale: float = 1.0):
@@ -66,6 +69,27 @@ class FakeGame:
         self.captures.append(name)
 
 
+class Clock(FakeGame):
+    """A button that changes in time: `timeline` lists (ms, image), each image on screen from
+    its time on, and sleep() moves the clock. A read made without waiting sees no late
+    drawing."""
+
+    def __init__(self, timeline, **kw):
+        super().__init__([timeline[0][1]], **kw)
+        self.t, self.timeline = 0, timeline
+
+    def sleep(self, ms):
+        self.t += ms
+
+    def region_image(self, rect):
+        return [img for t, img in self.timeline if t <= self.t][-1]
+
+
+def _shares(img):
+    orange, gem = alchemist.button_shares(img)
+    return f"button orange {orange:.2f}, gem {gem:.3f}"
+
+
 SLOT = atlas.ALCHEMY_SLOTS[0]
 
 
@@ -83,6 +107,23 @@ def test_a_gem_shifted_by_a_colour_managed_capture_is_still_paid():
     assert button_look(_button(True, shifted)) == PAID
 
 
+def test_an_orange_shifted_by_a_colour_managed_capture_is_still_a_speed_up():
+    """The Speed up's orange is matched within 40 levels: shifted by 27 on each channel, as a
+    colour-managed capture may shift it, it still reads as a Speed up. A Speed up read as none,
+    with the brown timer pixel missed as on 2026-09-13, would take the start click."""
+    r, g, b = color_rgb(atlas.ORANGE_1)
+    img = _button(False)
+    img[10:65, :] = (b - 27, g + 27, r - 27)
+    assert button_look(img) == FREE
+
+
+def test_the_owners_free_speed_up_reads_free():
+    """The owner's free Dragon Blood button (Windows, 1920x1009, the same on 2026-12-15 and
+    2026-12-16): 83 % of the crop is orange within the tolerance, 14 % within 5 levels."""
+    crop = np.load(Path(__file__).parent / "fixtures" / "alchemy-speed-up-free.npy")
+    assert button_look(crop) == FREE
+
+
 def test_paid_speed_up_is_never_free():
     assert free_to_complete(FakeGame([_button(True, GEM)]), SLOT) is False
 
@@ -92,8 +133,18 @@ def test_free_speed_up_and_idle_slot():
     assert free_to_complete(FakeGame([_button(False)]), SLOT) is False
 
 
-def test_a_gem_drawn_on_the_second_read_blocks_the_click():
-    assert free_to_complete(FakeGame([_button(True), _button(True, GEM)]), SLOT) is False
+def test_a_gem_drawn_late_blocks_the_click():
+    """The gem drawn 100 ms after the first read: the second read, CONFIRM_MS later, sees it."""
+    g = Clock([(0, _button(True)), (100, _button(True, GEM))])
+    assert free_to_complete(g, SLOT) is False
+
+
+@pytest.mark.parametrize("first, second", [(False, True), (True, False)])
+def test_a_speed_up_read_free_once_only_is_not_completed(first, second):
+    """Both reads must find the free Speed up: one drawn between them is left to a later read,
+    one gone by the second read is not clicked."""
+    g = Clock([(0, _button(first)), (100, _button(second))])
+    assert free_to_complete(g, SLOT) is False
 
 
 def test_paid_button_never_clicked_even_when_the_brown_pixel_misses():
@@ -117,7 +168,7 @@ def test_collect_off_never_clicks_a_free_button():
         g = FakeGame([_button(True)], in_progress=brown, collect=False)
         alchemist._start(g, SLOT, collect=False)
         assert g.clicks == []
-        assert "left as is" in g.lines[-1]
+        assert g.lines[-1] == f"Dragon Blood experiment is free to complete, left as is {OFF}"
 
 
 def test_unrecognised_running_button_is_logged_once_and_never_clicked():
@@ -126,26 +177,27 @@ def test_unrecognised_running_button_is_logged_once_and_never_clicked():
     alchemist._start(g, SLOT, collect=True)
     assert g.clicks == []
     assert g.captures == ["alchemy-running-dragon.png"]
-    assert "button orange" in g.lines[-1]
+    assert g.lines[-1] == f"Dragon Blood experiment is running ({_shares(_button(False))})"
 
 
 @pytest.mark.parametrize("collect", [True, False])
 @pytest.mark.parametrize("gem", [None, GEM], ids=["free", "paid"])
 def test_a_speed_up_drawn_after_the_first_read_gets_no_start_click(collect, gem):
     """The button read without a Speed up and the brown timer missed, then the Speed up drawn
-    by the second read: no start click lands on it, free or paid, the switch on or off."""
-    g = FakeGame([_button(False), _button(True, gem)], collect=collect)
+    100 ms later: the re-read, CONFIRM_MS after the first, sees it, and no start click lands
+    on it, free or paid, the switch on or off."""
+    g = Clock([(0, _button(False)), (100, _button(True, gem))], collect=collect)
     alchemist._start(g, SLOT, collect=collect)
     assert g.clicks == []
 
 
 def test_the_start_reads_a_free_button_twice_more_before_completing_it():
-    """A Speed up the start reads free is read twice more before its click: a gem drawn late
-    keeps it unclicked."""
-    g = FakeGame([_button(True), _button(True), _button(True, GEM)])
+    """A Speed up the start reads free is read twice more, the second CONFIRM_MS later, before
+    its click: a gem drawn 100 ms late keeps it unclicked."""
+    g = Clock([(0, _button(True)), (100, _button(True, GEM))])
     alchemist._start(g, SLOT, collect=True)
     assert g.clicks == []
-    assert "is running" in g.lines[-1]
+    assert g.lines[-1] == f"Dragon Blood experiment is running ({_shares(_button(True))})"
 
 
 @pytest.mark.parametrize("name, orange, brown", [("running", False, True), ("free", True, False)])
@@ -172,7 +224,7 @@ def test_collect_off_leaves_a_complete_experiment_in_its_slot():
     alchemist._start(g, SLOT, collect=False)
     alchemist._start(g, SLOT, collect=False)
     assert g.clicks == []
-    assert "complete, left as is" in g.lines[-1]
+    assert g.lines[-1] == f"Dragon Blood experiment is complete, left as is {OFF}"
     assert g.captures == ["alchemy-complete-dragon.png"]
 
 
@@ -228,7 +280,7 @@ class Lab(FakeGame):
     owner's captures; a complete one (its green Collect) and a paid one (the free one's orange
     button, which the AHK's free probe took, with the gem) are modelled. A click on a slot's
     button collects a complete or free experiment (the slot is then idle) and starts an idle
-    one; a click on a paid one fails the test."""
+    one; a click on a paid one fails the test. Its clock runs on the visit's waits."""
 
     def __init__(self, states, collect):
         super().__init__([_button(False)], collect=collect)
@@ -236,21 +288,33 @@ class Lab(FakeGame):
         self.settings.set("Coin", "1")  # the three slots run
         self.done_at = []  # (slot name, what a click did)
         self.screens = []  # require_screen's arguments
+        self.focused = False
         self.parked = set()  # the pointer at each read made before the first start click
+        self.started = False
+        self.anchors = set()  # the anchors the probes are read at
+        self.t, self.clicked_at = 0, None
+        self.too_soon = []  # reads made less than a second after a click: ms since it
 
     def focus(self):
-        pass
+        self.focused = True
 
-    def require_screen(self, *a, **k):
-        self.screens.append((a, k))
+    def require_screen(self, p, expect, settle_ms=1500, via_town=False):
+        assert self.focused, "the alchemist opened before the game was brought to the front"
+        self.screens.append((p, expect, settle_ms, via_town))
         self.pointer = atlas.Point(0, 0)  # wherever the user may have moved it
 
+    def sleep(self, ms):
+        self.t += ms
+
     def _read_at(self):
-        if not any(line.startswith("Starting") for line in self.lines):
+        if not self.started:
             self.parked.add(self.pointer)
+        if self.clicked_at is not None and self.t - self.clicked_at < 1000:
+            self.too_soon.append(self.t - self.clicked_at)
 
     def found(self, probe):
         self._read_at()
+        self.anchors.add(probe.anchor)
         slot, kind = PROBES[probe.name]
         state = self.states[slot.name]
         return {
@@ -272,6 +336,8 @@ class Lab(FakeGame):
         slot = next(s for s in atlas.ALCHEMY_SLOTS if self.pointer in (s.collect, s.start))
         state = self.states[slot.name]
         assert not state.startswith("paid"), f"a click on {slot.name}'s paid speed-up"
+        self.started = self.started or state == "idle"
+        self.clicked_at = self.t
         self.states[slot.name] = "paid" if state == "idle" else "idle"
         self.done_at.append((slot.name, "started" if state == "idle" else "collected"))
 
@@ -283,9 +349,13 @@ def _visit(monkeypatch, states, collect):
     alchemist.alchemist(lab)
     assert closed == [lab]
     # the alchemist's screen required (a click by position on a town that is not open lands
-    # anywhere, 2026-09-09), the slots read with the pointer parked off them until a start
-    assert lab.screens == [((atlas.TOWN_ALCHEMIST, atlas.DIALOG_CLOSE_X), {"via_town": True})]
+    # anywhere, 2026-09-09), the slots read with the pointer parked off them until a start,
+    # and a second at least after each click
+    assert lab.screens == [(atlas.TOWN_ALCHEMIST, atlas.DIALOG_CLOSE_X, 1500, True)]
     assert lab.parked == {atlas.ALCHEMY_PARK}
+    assert lab.too_soon == []
+    if collect:  # with the switch on, every probe is read at its own anchor only
+        assert lab.anchors == {None}
     return lab
 
 
@@ -313,6 +383,8 @@ def test_a_visit_with_collect_on_collects_then_starts_every_slot(monkeypatch):
         ("Strange Dust", "started"),
         ("Exotic Coins", "started"),
     ]
+    blood, dust, coin = atlas.ALCHEMY_SLOTS
+    assert lab.clicks == [blood.collect, dust.collect, blood.start, dust.start, coin.start]
     assert set(lab.states.values()) == {"paid"}
     assert lab.lines == [  # the status lines the logs are counted by (MEASUREMENTS)
         "Dragon Blood experiment is complete",
@@ -337,12 +409,13 @@ def test_a_visit_with_collect_on_never_clicks_a_paid_speed_up(monkeypatch, paid)
         ("Exotic Coins", "started"),
     ]
     assert lab.states["Dragon Blood"] == paid
-    orange, gem = alchemist.button_shares(_button(True, GEM))
-    shares = f"button orange {orange:.2f}, gem {gem:.3f}"
+    _, dust, coin = atlas.ALCHEMY_SLOTS
+    assert lab.clicks == [dust.collect, coin.collect, dust.start, coin.start]
+    paid_line = f"experiment is running, its speed-up costs gems ({_shares(_button(True, GEM))})"
     assert lab.lines == [
         "Strange Dust experiment is complete",
         "Exotic Coins experiment is free to complete",
-        f"Dragon Blood experiment is running, its speed-up costs gems ({shares})",
+        f"Dragon Blood {paid_line}",
         "Starting Strange Dust experiment",
         "Starting Exotic Coins experiment",
     ]
@@ -418,23 +491,50 @@ SHAPES = [
     (2880, 1369),  # 2880x1440 (2:1), maximised: a green read at the right falls past the button
     (2432, 1080),  # the columns 176 px apart: a read at the left would fall on a neighbour's dot
 ]
-CASES = [(w, h, p) for w, h in SHAPES for p in PANELS]
+
+
+def _drawn_apart(w: int, h: int) -> list[str]:
+    """The panels drawn apart at a w x h client. On clients as wide as 16:9 or wider the rows
+    are one place: a panel at the top or the bottom is drawn as the centred one, one at the
+    top-right or the bottom-right as the right one; at the 1920:1009 shape all six alike."""
+    if h * 16 > w * 9:
+        return list(PANELS)
+    return ["centred"] if (w, h) == (1920, 1009) else ["centred", "right"]
+
+
+CASES = [(w, h, p) for w, h in SHAPES for p in _drawn_apart(w, h)]
 IDS = [f"{w}x{h}-{p}" for w, h, p in CASES]
 
 
-def _panel(w: int, h: int, anchor, complete=()):
-    """A w x h client showing the three slots, the whole panel at `anchor`: each slot's green
-    button, and the marker's dot of each idle one (the slots named in `complete` show none)."""
-    vp = Viewport(Rect(0, 0, w, h))
-    img = np.zeros((h, w, 3), dtype=np.uint8)
-    img[:, :] = (200, 93, 102)  # the panel's blue
+def _boxes(vp: Viewport, anchor, complete=()):
+    """Where the panel at `anchor` draws each slot's green button and the marker's dot of each
+    idle one (the slots named in `complete` show none): (client rect, BGR)."""
+    out = []
     for name, body in BODY.items():
         boxes = [(body, GREEN)] + ([] if name in complete else [(DOT[name], YELLOW)])
         for (x1, y1, x2, y2), bgr in boxes:
             sx1, sy1 = vp.to_screen_f(x1, y1, anchor)
             sx2, sy2 = vp.to_screen_f(x2 + 1, y2 + 1, anchor)
-            img[round(sy1) : round(sy2), round(sx1) : round(sx2)] = bgr
+            out.append(((round(sx1), round(sy1), round(sx2), round(sy2)), bgr))
+    return out
+
+
+def _panel(w: int, h: int, anchor, complete=()):
+    """A w x h client showing the three slots, the whole panel at `anchor` (see _boxes)."""
+    vp = Viewport(Rect(0, 0, w, h))
+    img = np.zeros((h, w, 3), dtype=np.uint8)
+    img[:, :] = (200, 93, 102)  # the panel's blue
+    for (x1, y1, x2, y2), bgr in _boxes(vp, anchor, complete):
+        img[y1:y2, x1:x2] = bgr
     return img, vp
+
+
+@pytest.mark.parametrize("w, h", SHAPES)
+def test_the_bench_leaves_out_only_panels_drawn_as_a_kept_one(w, h):
+    """Each panel left out of the bench at a shape is drawn there box for box as a kept one."""
+    vp = Viewport(Rect(0, 0, w, h))
+    kept = [_boxes(vp, PANELS[p]) for p in _drawn_apart(w, h)]
+    assert all(_boxes(vp, PANELS[p]) in kept for p in PANELS)
 
 
 class Screen(FakeGame):
@@ -490,15 +590,14 @@ def test_a_complete_slot_is_left_with_collect_off_next_to_idle_ones(w, h, panel)
 
 
 @pytest.mark.parametrize("w, h", [(2880, 1369), (1920, 920)])
-@pytest.mark.parametrize("panel", ["centred", "top", "bottom"])
-def test_a_complete_slot_is_left_where_its_own_green_read_falls_past_the_button(w, h, panel):
+def test_a_complete_slot_is_left_where_its_own_green_read_falls_past_the_button(w, h):
     """The panel centred across, on clients a little wider than 2:1: Strange Dust's and Exotic
     Coins' green button read at its own anchor (the right) falls past the button while the
     start point, nearer the button's middle, stays on it, and the start click collected the
     experiment with the switch off (third review of the switch's fix, 2026-12-16). The button
-    is read at the marker's six places."""
+    is read at the marker's six places. (A panel at the top or the bottom is drawn alike.)"""
     for done in atlas.ALCHEMY_SLOTS[1:]:
-        img, vp = _panel(w, h, PANELS[panel], complete={done.name})
+        img, vp = _panel(w, h, PANELS["centred"], complete={done.name})
         g = Screen(img, vp)
         sx, sy = vp.to_screen(done.start.x, done.start.y, done.start.anchor)
         assert tuple(img[sy, sx]) == GREEN and not g.found(done.complete), done.name
