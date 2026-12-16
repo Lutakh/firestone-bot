@@ -1232,9 +1232,9 @@ Shadow missions came with game 8.2.2 (2024-11-12): 2 squads, about 7 h. Client p
   ones for a panel anchored to the top at 1600x1000, 1920x1100, 1440x829, 1680x979 and
   2560x1529, the centre-row ones for one anchored to the centre row at 1600x1000 and 2560x1529,
   the bottom ones for one anchored to the bottom at 1600x1000 and 2560x1529. The green needs the
-  centre column for a panel centred across at 2880x1369, 1920x920 and 2432x1080 (no read in the
-  right column finds Exotic Coins' button there, nor any slot's at the first two), and a single
-  place only for Strange Dust at 1600x1000 with the panel in the right column (the right
-  column's read in the panel's row). No complete slot drawn there next to idle ones reads a
-  marker, and each slot's green button is read in every case. The reviews' own tests, drawing
-  the owner's capture, pass.
+  centre column for a panel centred across at 2880x1369 and 2432x1080, and at 1920x920 in the
+  test of a green read falling past the button (no read in the right column finds any slot's
+  button at 2880x1369 and 1920x920, nor Exotic Coins' at 2432x1080), and a single place only for
+  Strange Dust at 1600x1000 with the panel in the right column (the right column's read in the
+  panel's row). No complete slot drawn there next to idle ones reads a marker, and each slot's
+  green button is read in every case. The reviews' own tests, drawing the owner's capture, pass.

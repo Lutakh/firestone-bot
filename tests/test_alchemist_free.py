@@ -119,9 +119,21 @@ def test_an_orange_shifted_by_a_colour_managed_capture_is_still_a_speed_up():
 
 def test_the_owners_free_speed_up_reads_free():
     """The owner's free Dragon Blood button (Windows, 1920x1009, the same on 2026-12-15 and
-    2026-12-16): 83 % of the crop is orange within the tolerance, 14 % within 5 levels."""
+    2026-12-16): 83 % of the crop is orange within the tolerance, 14 % within 5 levels and 16 %
+    within 6, so the crop holds the tolerance above 5 only; the shifted orange above holds it
+    at 27 or more."""
     crop = np.load(Path(__file__).parent / "fixtures" / "alchemy-speed-up-free.npy")
     assert button_look(crop) == FREE
+
+
+def test_the_owners_idle_start_button_is_no_speed_up():
+    """The owner's idle Exotic Coins slot, from the same 2026-12-16 capture: the lower part of
+    its green Start button, a gold coin and a number on it, and the panel below. 1.9 % of the
+    crop is orange within the tolerance: it would read as a Speed up from a tolerance of 135
+    on, or if less than 2 % of orange made one. Read as a free one, the slot would be left
+    unstarted with the switch off."""
+    crop = np.load(Path(__file__).parent / "fixtures" / "alchemy-start-coins.npy")
+    assert button_look(crop) == OTHER
 
 
 def test_paid_speed_up_is_never_free():
@@ -370,6 +382,7 @@ def test_a_visit_with_collect_off_leaves_every_finished_experiment(monkeypatch, 
     states = {done: "complete", free: "free", idle: "idle"}
     lab = _visit(monkeypatch, states, collect=False)
     assert lab.done_at == [(idle, "started")]
+    assert lab.clicks == [next(s for s in atlas.ALCHEMY_SLOTS if s.name == idle).start]
     assert lab.states == {**states, idle: "paid"}
     assert lab.captures == [f"alchemy-complete-{done.split()[0].lower()}.png"]
 
