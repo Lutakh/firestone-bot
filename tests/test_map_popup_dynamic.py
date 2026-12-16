@@ -398,7 +398,7 @@ def test_what_the_list_tap_opens_late_is_closed_before_the_first_map_click(
     _detect(monkeypatch, s, POINTS[:1])
     g = _game(monkeypatch, tmp_path, s, "rb-late-list", Timing=timing)
     map_redeem.map_redeem(g)
-    assert [e[0] for e in s.events] == ["list", "screen", "map", "screen"]
+    assert [e[0] for e in s.events] == ["list", "screen", "map", "screen", "close"]
     assert s.faults == [] and s.early == [] and s.started == 1
     _closed_beside(s, "paid+rb")
     assert UNREAD_LINE.format("something since the last map click") in g.lines
@@ -484,30 +484,154 @@ def test_a_list_popup_shown_after_the_checks_is_closed_before_the_campaign(monke
     g = _game(monkeypatch, tmp_path, s, "late-campaign", Timing="fast", Campaign="1")
     map_redeem.map_redeem(g)
     assert seen == [None] and s.closed_x == 1 and s.faults == []
+    assert s.map_closed == 0  # the campaign's claim leaves the map (its own BigClose)
 
 
-def test_a_list_popup_shown_after_the_checks_is_closed_before_the_paid_reset(monkeypatch, tmp_path):
-    """MapReset=1 with the reset offered and no idle troops: the list tap's popup 1.8 s late
-    is closed by its X before the reset button is pressed (its confirm is a blind point)."""
-    s = screens.LateScene(1920, 1009, delay=1.8)
+@pytest.mark.parametrize("delay", [1.8, 2.3, 2.6, 2.95])
+@pytest.mark.parametrize("timing", ["safe", "fast"])
+def test_a_list_popup_shown_after_the_checks_is_closed_before_the_map_is_left(
+    monkeypatch, tmp_path, timing, delay
+):
+    """The same with the campaign switch off: the popup closed by its X, then the map by
+    its own, nothing else tapped (report 89H9TQ: the map stayed open under the heroes'
+    upgrade). Up to LATE_MS late: in fast timing the end read 2.2 s after the tap and its X's
+    tap was taken by a popup later than that (review of that fix); the tap is waited out."""
+    s = screens.LateScene(1920, 1009, delay=delay)
+    s.list_queue, s.idle = ["paid"], 0
+    g = _game(monkeypatch, tmp_path, s, "late-leave", Timing=timing)
+    map_redeem.map_redeem(g)
+    assert s.closed_x == 1 and s.map_closed == 1 and s.faults == [] and s.early == []
+    assert [e[0] for e in s.events][-1] == "close"
+
+
+@pytest.mark.parametrize(("w", "h", "placement"), screens.cases())
+def test_the_map_is_left_by_its_x_at_every_shape(monkeypatch, tmp_path, w, h, placement):
+    """The campaign switch off, nothing on the map: the visit ends on the map's own X, read
+    by its look at the window's corner (the bench draws it there, as the game does: review
+    of the 89H9TQ fix), then nothing more once the main screen shows."""
+    s = screens.Scene(w, h, placement, corner_x=True)
+    s.idle = 0
+    g = _game(monkeypatch, tmp_path, s, f"leave-{w}x{h}-{placement}")
+    map_redeem.map_redeem(g)
+    assert s.map_closed == 1 and s.faults == [], (s.faults, s.events)
+    closes = [e for e in s.events if e[0] == "close"]
+    assert len(closes) == 1 and s.map_x.contains(closes[0][1], closes[0][2])
+
+
+class LostClose(screens.Scene):
+    """A game that hitches: the first `lost` taps on the map's X are taken by nothing."""
+
+    def __init__(self, *a, lost: int = 1, **k):
+        super().__init__(*a, **k)
+        self.lost = lost
+
+    def press(self, x: int, y: int) -> None:
+        if self.source == "close" and self.lost and not self.on_main:
+            self.tick()
+            self.events.append(("close", x, y, self.popup))
+            self.lost -= 1
+            return
+        super().press(x, y)
+
+
+def test_a_tap_on_the_map_x_that_is_lost_is_made_again(monkeypatch, tmp_path):
+    s = LostClose(1920, 1009, lost=1)
+    s.idle = 0
+    g = _game(monkeypatch, tmp_path, s, "lost-close", Timing="fast")
+    map_redeem.map_redeem(g)
+    assert s.map_closed == 1 and s.faults == []
+    assert [e[0] for e in s.events].count("close") == 2
+
+
+def test_a_map_x_that_stays_stops_the_map_section(monkeypatch, tmp_path):
+    """Two taps on the map's X and it is still there: the visit ends stuck (the runner's
+    recovery goes back to the main screen), not a third blind tap."""
+    s = LostClose(1920, 1009, lost=5)
+    s.idle = 0
+    g = _game(monkeypatch, tmp_path, s, "stuck-close", Timing="fast")
+    with pytest.raises(StepAborted, match=map_redeem.STUCK):
+        map_redeem.map_redeem(g)
+    assert [e[0] for e in s.events].count("close") == 2 and s.faults == []
+    assert "Map: the map's X stays after two taps; map section stopped" in g.lines
+
+
+@pytest.mark.parametrize("style", ["classic", "new"])
+def test_nothing_is_tapped_when_the_map_is_not_open(monkeypatch, tmp_path, style):
+    """The map gone at the end (go_map gave up, or a stray tap left it): no X read, nothing
+    tapped. big_close's blind tap would be on the classic main screen's gear, and its
+    settings window would take the heroes' clicks (review of the 89H9TQ fix)."""
+    s = screens.Scene(1920, 1009)
+    s.on_main = True
+    g = _game(monkeypatch, tmp_path, s, "no-map-" + style)
+    g.style = style
+    map_redeem._leave_map(g)
+    assert s.events == [] and s.faults == []
+    assert "Map: no X at the top right (the map is not open), nothing to close" in g.lines
+
+
+@pytest.mark.parametrize("reader", ["look", "probe"])
+def test_the_map_x_is_read_by_either_reader(monkeypatch, tmp_path, reader):
+    """The map's X read by its look alone (the fixed probe missing it: a size or a game
+    update it does not fit), or by the fixed probe alone (the look's capture failed):
+    tapped either way, then read as gone."""
+    s = screens.Scene(1920, 1009, corner_x=True)
+    g = _game(monkeypatch, tmp_path, s, f"reader-{reader}")
+    if reader == "look":
+        found = g.found
+        g.found = lambda p, variation=None: p is not atlas.DIALOG_CLOSE_X and found(p, variation)
+    else:
+
+        def fail(game):
+            raise RuntimeError("capture failed")
+
+        monkeypatch.setattr(map_redeem.close_x, "find_top_right", fail)
+    map_redeem._leave_map(g)
+    assert s.map_closed == 1 and s.faults == [], (s.events, s.faults)
+
+
+def test_nothing_is_tapped_on_the_new_main_screen(monkeypatch, tmp_path):
+    """New style: the main screen told by its mode button comes first (as in big_close),
+    whatever reads as an X."""
+    s = screens.Scene(1920, 1009)  # the map's X shows
+    g = _game(monkeypatch, tmp_path, s, "new-main")
+    g.style = "new"
+    monkeypatch.setattr(map_redeem.layouts, "on_new_main_screen", lambda g: True)
+    map_redeem._leave_map(g)
+    assert s.events == [] and s.faults == []
+
+
+@pytest.mark.parametrize("delay", [1.8, 2.6, 2.95])
+def test_a_list_popup_shown_after_the_checks_is_closed_before_the_paid_reset(
+    monkeypatch, tmp_path, delay
+):
+    """MapReset=1 with the reset offered and no idle troops: the list tap's popup up to
+    LATE_MS late is closed by its X before the reset button is pressed (its confirm is a
+    blind point; in fast timing the reset's read came before a popup 2.6 s late)."""
+    s = screens.LateScene(1920, 1009, delay=delay)
     s.list_queue, s.idle = ["paid"], 0
     g = _game(monkeypatch, tmp_path, s, "late-reset", Timing="fast", MapReset="1")
     found = g.found
     g.found = lambda p, variation=None: p is atlas.MR_RESET_AVAILABLE or found(p, variation)
-    at_reset, pressed = [], []
+    at_reset, swallow = [], [0]
     move_to, click = g.move_to, g.click
 
     def move(p):
         if p is atlas.MR_RESET_BUTTON:
             s.tick()
-            at_reset.append(s.popup)
-            pressed.append(1)
+            at_reset.append((s.popup, s.pending))  # none shown, none on its way
+            swallow[0] = 2  # the reset's press and its confirm: not modelled
         move_to(p)
 
-    g.move_to = move
-    g.click = lambda: None if pressed else click()
+    def press():
+        if swallow[0]:
+            swallow[0] -= 1
+        else:
+            click()
+
+    g.move_to, g.click = move, press
     map_redeem.map_redeem(g)
-    assert at_reset == [None] and s.closed_x == 1, (at_reset, s.events)
+    assert at_reset == [(None, None)] and s.closed_x == 1, (at_reset, s.events)
+    assert s.map_closed == 1 and s.faults == []  # then the map is left by its X
 
 
 def test_the_look_is_dropped_after_the_final_alignment(monkeypatch, tmp_path):

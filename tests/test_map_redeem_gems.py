@@ -94,6 +94,8 @@ RESET = (atlas.MR_FREE_RESET_BUTTON.x, atlas.MR_FREE_RESET_BUTTON.y)
 
 def _no_checks(monkeypatch):
     monkeypatch.setattr(map_redeem, "_checks", lambda g, watch=None: True)
+    # the map left at the end of the visit (tested below and on the bench): said, not tapped
+    monkeypatch.setattr(map_redeem, "_leave_map", lambda g: g.lines.append("leave_map"))
 
 
 def test_the_real_refresh_button_shows_its_gem():
@@ -150,3 +152,36 @@ def test_a_popup_left_open_ends_the_visit_before_the_troops(monkeypatch):
     with pytest.raises(StepAborted):  # the runner goes back to the main screen
         map_redeem.map_redeem(g)
     assert started == [] and g.clicks == []
+
+
+@pytest.mark.parametrize("campaign", [False, True])
+def test_the_visit_leaves_the_map_whatever_the_campaign_switch(monkeypatch, campaign):
+    """The campaign switch off (Python only), nothing closed the map: the campaign's claim
+    does (ClaimCampaign ends on BigClose), and the heroes' upgrade ran on the map, its mode
+    button clicked six times there (report 89H9TQ, 2026-12-15). Off, the map is closed by its
+    X (_leave_map); on, by the campaign's claim, as before."""
+    _no_checks(monkeypatch)
+    claimed = []
+    monkeypatch.setattr(map_redeem, "claim_campaign", lambda g: claimed.append(1))
+    g = FakeMap()
+    g.flag = lambda key: campaign and key == "Campaign"
+    map_redeem.map_redeem(g)
+    assert claimed == ([1] if campaign else [])
+    assert g.lines.count("leave_map") == (0 if campaign else 1)
+    assert g.lines[-1] == "leave_map" or campaign
+
+
+@pytest.mark.parametrize("campaign", [False, True])
+def test_a_popup_that_stays_at_the_end_is_not_closed_through(monkeypatch, campaign):
+    """A popup still open at the end that the map's clear cannot close: the visit stops there
+    (StepAborted: the runner goes back to the main screen), neither the campaign icon nor the
+    map's X tapped under it."""
+    _no_checks(monkeypatch)
+    claimed = []
+    monkeypatch.setattr(map_redeem, "claim_campaign", lambda g: claimed.append(1))
+    monkeypatch.setattr(map_redeem, "map_clear", lambda g, watch=None: False)
+    g = FakeMap()
+    g.flag = lambda key: campaign and key == "Campaign"
+    with pytest.raises(StepAborted, match=map_redeem.STUCK):
+        map_redeem.map_redeem(g)
+    assert claimed == [] and "leave_map" not in g.lines

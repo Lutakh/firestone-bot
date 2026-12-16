@@ -138,6 +138,10 @@ class Watch:
         # what holds that click's point when what it left open late is another screen
         # (map_start's on_other; None when the click came to something, or with no click)
         self.on_other: Callable[[str], str] | None = None
+        # the last tap on the mission list when it showed nothing (Game.now when the tap
+        # returned, its settle included): map_redeem waits until LATE_MS after it for a popup
+        # it opens late, before its blind taps (the paid reset's confirm) and the visit's end
+        self.listed: float | None = None
 
 
 def look_of(img: np.ndarray) -> np.ndarray | None:

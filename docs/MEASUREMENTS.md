@@ -1081,3 +1081,28 @@ Shadow missions came with game 8.2.2 (2024-11-12): 2 squads, about 7 h. Client p
     timings, and a 5 s toast's window on a late start popup is about 0.85 s in fast timing; a
     view a Start opens late, after a drag, is not closed by map_redeem's clear (the drag back
     and claim_campaign's first tap on it: BACKLOG). Left: as after the sixth review.
+
+## 2026-12-16 — the end of a map visit with Campaign=0 (report 89H9TQ; the owner's captures)
+
+- The report: three cycles from 17:05 to 17:09 said "No troops found - leaving maps", then six
+  "mode button shows unknown, clicking 1 time(s)" and "Could not set the Next milestone mode":
+  nothing closed the map with the campaign switch off, and the hero step clicked the map's Rank
+  List (its mode button search found it at logical (1787, 988)). The capture of 17:05
+  (1920x1009, a mission popup open on the map) reads the map's X at (1846, 52), ahead of the
+  popup's (1497, 204).
+- The end of the visit reads the map's X before it taps (map_redeem._map_x): close_x by its
+  look, or DIALOG_CLOSE_X at its place. On the owner's captures both read on the nine of the map
+  (eight sizes: 1280x720, 1280x1024, 1366x768, 1440x900, 1600x900, 1600x1000, 1920x823,
+  1920x1009; the X at (1227, 37) at 1280 px wide, (1846, 52) at 1920x1009, (1859, 43) at
+  1920x823), and neither on six main-screen captures (1920x1009 and 1920x1080, the classic
+  gear's among them): no X read, nothing tapped.
+- Review of the fix (2026-12-16, two reviewers, each finding verified): 7 findings, all
+  confirmed. In fast timing the end's read came 2.2 s after the last list tap and its X's tap
+  2.35 s after it: a popup 2.25 to 3 s late (inside LATE_MS) took the tap or came after it, and
+  the map stayed (the bench now counts a close tap made while a popup is coming as taken by
+  nothing); the tap is waited out until LATE_MS. With the map not open at the end, big_close's
+  blind tap was the classic gear (its settings window, and the hero step's mode toggle on its
+  Save and Exit at 1920x1009); nothing is tapped without an X now. The bench drew the map's X
+  centred with the map capture; it draws it at the corner, canvas-scaled, for the end's test at
+  every shape (corner_x). Docs: three. The [Actions] switches' audit found one more, outside
+  this fix (AlchCollect: BACKLOG).

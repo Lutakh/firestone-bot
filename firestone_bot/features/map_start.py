@@ -534,7 +534,8 @@ def map_start_coordinates(g: Game, state: MapState, watch: Watch | None = None) 
             state.reset()
             continue
         break
-    # what the last click opens late, before map_redeem's next tap (the campaign's icon)
+    # what the last click opens late, before map_redeem's next tap (after its map_clear: the
+    # campaign's icon, or with Campaign=0 the map's X; the paid reset's button first)
     return _last_wait(g, watch, empty) != STUCK
 
 

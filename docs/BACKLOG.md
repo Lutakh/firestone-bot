@@ -32,14 +32,23 @@
      main screen). The free speed-up needs the free layout's grey Cancel; a start popup
      whose Complete instantly shows no price at all is closed unstarted, said and captured
      (mission-start-unpriced.png: never seen; a mission under 3 minutes might show it).
-     Open: with Campaign=0 the Hero upgrades step runs on the map after every visit (its
-     mode button search finds the map's Rank List). The fixed list's own items hold again
-     since it came back as detection's fallback, on small maps only (see "Map missions by
-     detection" below): a 9.1.3a mission 36 px from the nearest point, the next point clicked
-     1 s after a click that showed nothing (the AHK timing: a late popup is started after
-     that click; strict xfail), the waits around its north-edge points (+12 to +16 s per full
-     pass). Closed 2026-10-31: the classic style's map popups need no capture of their own
-     (owner: "the map is the same in the classic style").
+     Open: the fixed list's own items hold again since it came back as detection's fallback,
+     on small maps only (see "Map missions by detection" below): a 9.1.3a mission 36 px from
+     the nearest point, the next point clicked 1 s after a click that showed nothing (the AHK
+     timing: a late popup is started after that click; strict xfail), the waits around its
+     north-edge points (+12 to +16 s per full pass). Closed 2026-10-31: the classic style's
+     map popups need no capture of their own (owner: "the map is the same in the classic
+     style"). Closed 2026-12-15: with Campaign=0 the Hero upgrades step ran on the map after
+     every visit (its mode button search found the map's Rank List, clicked six times, and
+     the heroes were never upgraded: report 89H9TQ). The visit now ends on the map's X, read
+     by its look (close_x, or DIALOG_CLOSE_X at its place), and read again after the tap:
+     tapped once more, then the map section stops. With no X read nothing is tapped (the map
+     is not open: big_close's blind tap would be on the classic main screen's gear, whose
+     settings window would take the heroes' clicks). The last list tap that showed nothing is
+     waited out until LATE_MS before the visit's blind taps (the end, the paid reset): in
+     fast timing the end read 2.2 s after it and a popup later than that took the X's tap
+     (review of the fix, 2026-12-16). The Hero upgrades step itself still does not check that
+     it starts on the main screen.
   2. Daily reset (SHOP_MYSTERY_CLAIM_READY, (left, bottom) on the centred shop: misses at
      16:10, 4:3, 21:9, and every daily counter then freezes; add a time-based fallback);
      chaos rift entry (CHAOS_DOT / CHAOS_OPEN right-anchored on the centred guild map: 63 px
@@ -194,6 +203,13 @@
   draws none), tapped beside (outside its frame) once it has gone. A start popup that goes 3.6 s
   or more after its Start gets a tap on its X once it has gone (on the map at about (1498, 203);
   before this change too).
+
+- AlchCollect=0 still collects a finished experiment (audit of the [Actions] switches,
+  2026-12-16): with the switch off the collect pass is skipped, but the start click lands on the
+  finished slot's green button, which collects it (the AHK collected before starting, always);
+  the slot is restarted at the next visit. Nothing is lost, but the switch does not gate that
+  action. Fix prepared, not applied: skip the start click when the switch is off and the slot
+  reads finished (not_running misses, complete hits).
 
 - Activity overlay not visible on Windows (owner, 2026-09-07): the log says "overlay ready
   (capture-safe: True)" and the panel hides for clicks under it, so it exists but the owner

@@ -10,8 +10,11 @@ reward), and MapClose tapped beside the popup blind.
 
 from __future__ import annotations
 
+import logging
+
 import numpy as np
 
+from firestone_bot.features.big_close import big_close
 from firestone_bot.features.claim_campaign import claim_campaign
 from firestone_bot.features.map_close import (
     COVERED,
@@ -26,11 +29,13 @@ from firestone_bot.features.map_close import (
     read_after,
     wait_gone,
 )
-from firestone_bot.features.map_start import map_start
+from firestone_bot.features.map_start import LATE_MS, map_start
 from firestone_bot.game import Game, StepAborted
 from firestone_bot.state import MapState
-from firestone_bot.vision import atlas, gems
+from firestone_bot.vision import atlas, close_x, gems, layouts
 from firestone_bot.vision.mission_popup import IN_PROGRESS, NONE, REWARDS, START, Popup
+
+log = logging.getLogger(__name__)
 
 PAID_OFF = "map_paid_off"  # Game.vars: a gem met after a click believed free: no more this run
 GEM_SEEN = "map_gem_seen"  # Game.vars: speed-ups in a row followed by a gem in the dialog
@@ -118,9 +123,11 @@ def _checks(g: Game, watch: Watch | None = None) -> bool:
             g.toast("Mission Check", "Mission is already complete!", 1.5)
         before = look(g)
         g.tap(atlas.MR_FIRST_MISSION, 1000)  # hover then click (a bare click can be lost)
+        tapped = g.now()
         g.wait_still()  # fast timing: the popup has scaled in before it is read
         p = read_after(g, before)
         watch.ref, watch.clicked, watch.outcome = before, None, None
+        watch.listed = tapped if p.kind == NONE else None
         if p.kind == COVERED:
             return close_view(g, before, "the tap on the mission list")  # Goto, Troops
         if p.kind == UNREAD:
@@ -224,6 +231,7 @@ def map_redeem(g: Game) -> None:
             if g.settings.MapReset.strip() == "1" and not reset_done:
                 # a popup the last list tap opened late: its reads saw nothing (review of
                 # 34146d0); the reset's confirm point is a blind centred one
+                _wait_listed(g, watch)
                 if not map_clear(g, watch):
                     raise StepAborted(STUCK)
                 g.move_to(atlas.MR_RESET_BUTTON)
@@ -243,8 +251,62 @@ def map_redeem(g: Game) -> None:
             if reset_done:
                 g.status("MapRedeem: one paid map reset this visit")
         break
+    # a popup left open by a late list tap: the campaign icon's tap, or the map's X, would
+    # only close it; one still on its way is waited for (in fast timing the end came 2.2 s
+    # after the tap, inside LATE_MS: review of the 89H9TQ fix)
+    _wait_listed(g, watch)
+    if not map_clear(g, watch):
+        raise StepAborted(STUCK)
     if g.settings.flag("Campaign"):
-        # the campaign icon's tap would only close a popup left open by a late list tap
-        if not map_clear(g, watch):
-            raise StepAborted(STUCK)
-        claim_campaign(g)
+        claim_campaign(g)  # it leaves for the main screen (ClaimCampaign ends on BigClose)
+    else:
+        # the campaign switch (Python only) off: the map stayed open and the next step, the
+        # heroes' upgrade, ran on it until the next cycle's main-menu check (report 89H9TQ,
+        # 2026-12-15)
+        _leave_map(g)
+
+
+def _wait_listed(g: Game, watch: Watch) -> None:
+    """The last tap on the mission list, when it showed nothing: waited out until LATE_MS
+    after the tap returned, so that a popup it opens late is open when map_clear reads (as
+    map_start waits its clicks out; it counts from the click, this from the end of the
+    tap's settle, up to 1 s later: a margin)."""
+    if watch.listed is None:
+        return
+    end = watch.listed + LATE_MS / 1000
+    while end - g.now() > 0.001:
+        g.sleep((end - g.now()) * 1000)
+
+
+def _map_x(g: Game) -> bool:
+    """Whether a close X shows at the top right: read by its look (close_x), or the map's
+    own at its place (DIALOG_CLOSE_X, map_align's sign that the map is open). Neither reads
+    on the main screen of either style, both on the map at the eight sizes captured (the
+    owner's captures, 2026-12-16)."""
+    if g.style == "new" and layouts.on_new_main_screen(g):
+        return False
+    try:
+        if close_x.find_top_right(g) is not None:
+            return True
+    except Exception:  # a capture that failed: the fixed probe alone
+        log.debug("close X not read", exc_info=True)
+    return bool(g.found(atlas.DIALOG_CLOSE_X))
+
+
+def _leave_map(g: Game) -> None:
+    """Campaign=0: the map left by its X, then read again. An X still there (the tap lost
+    in a hitch of the game) is tapped once more; one there after that ends the visit stuck
+    (the runner's recovery leaves the map). No X at all: the map is not open (go_map gave
+    up, or a stray tap left it), nothing is tapped: big_close's blind tap would be on the
+    classic main screen's gear, and its settings window would take the heroes' clicks
+    (review of the 89H9TQ fix)."""
+    for attempt in range(3):
+        if not _map_x(g):
+            if attempt == 0:
+                g.status("Map: no X at the top right (the map is not open), nothing to close")
+            return
+        if attempt == 2:
+            break
+        big_close(g)
+    g.status("Map: the map's X stays after two taps; map section stopped")
+    raise StepAborted(STUCK)

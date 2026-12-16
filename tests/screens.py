@@ -52,7 +52,7 @@ from types import SimpleNamespace
 import numpy as np
 
 from firestone_bot import game as game_mod
-from firestone_bot.features import map_close
+from firestone_bot.features import map_close, map_redeem
 from firestone_bot.game import Game
 from firestone_bot.platform import capture
 from firestone_bot.platform.types import Rect, WindowInfo
@@ -62,6 +62,7 @@ from firestone_bot.vision import atlas, mission_popup
 REF_W, REF_H = 1920, 1009
 S0 = REF_H / 1080
 SEA = (146, 66, 17)  # BGR, open sea
+MAIN = (52, 60, 70)  # BGR, the main screen as the bench draws it: plain, no X
 DESKTOP = (40, 40, 40)
 FIXTURE = Path(__file__).parent / "fixtures" / "mission-popups-913a.npz"
 
@@ -591,8 +592,13 @@ class Scene:
         screen: tuple[int, int] | None = None,
         cast: tuple[int, int, int] = (0, 0, 0),
         distractors: bool = True,
+        corner_x: bool = False,
     ):
         self.w, self.h = w, h
+        # the map's X drawn at the window's corner, canvas-scaled, as the game draws it (the
+        # map capture's own X, centred with the capture, blanked): off by default, the
+        # scenes' pictures as before (they agree at 1920x1009)
+        self.corner_x = corner_x
         self.k = k_of(w, h)
         self.placement = placement
         self.mode = mode
@@ -621,6 +627,15 @@ class Scene:
         self.events: list[tuple] = []  # (what, x, y, popup)
         self.faults: list[str] = []
         self.started = self.claimed = self.speed_ups = self.closed_x = self.closed_out = 0
+        # the map's own X: client (1846, 52) at 1920x1009, top-right anchored, canvas-scaled;
+        # map_redeem's big_close at the end of a visit taps it (`map_closed`)
+        k_ = k_of(w, h)
+        mx, my = self.client.x + w - (1920 - 1846) * k_, self.client.y + 52 * k_
+        self.map_x = SBox(mx - 34 * k_, my - 34 * k_, mx + 34 * k_, my + 34 * k_)
+        self.map_closed = 0
+        # the main screen shows (after the map's X, or from the start: the map did not
+        # open): plain, no X; every tap on it is a fault (the classic gear, an icon)
+        self.on_main = False
         self.clock: Clock | None = None  # the virtual clock (scene_game)
         self.reads = 0  # the bot's reads of the client (Game.client_image)
 
@@ -712,7 +727,10 @@ class Scene:
         return x1, y1, x2, y2
 
     def _key(self, *more) -> tuple:
-        return (self.w, self.h, self.oy, self.mode, self.distractors, self.map_offset, *more)
+        return (
+            self.w, self.h, self.oy, self.mode, self.distractors, self.map_offset,
+            self.corner_x, *more,
+        )  # fmt: skip
 
     def _layers(self, layers: tuple) -> np.ndarray:
         """The map with `layers` drawn over it (none: the map alone: sea, the real map capture
@@ -735,12 +753,23 @@ class Scene:
             if self.distractors:
                 for (x1, y1, x2, y2), bgr in UNDER:
                     self._fill(img, (x1, y1 + dy, x2, y2 + dy), bgr)
+            if self.corner_x:
+                v = view_fixture()  # the shop's X: the map's sits where it does
+                x1, y1, x2, y2 = (int(n) for n in v["x_rect"])
+                self._fill(img, (x1 - 8, y1 - 8 + dy, x2 + 8, y2 + 8 + dy), SEA)
+                k = k_of(self.w, self.h)
+                tw, th = max(1, round((x2 - x1) * k)), max(1, round((y2 - y1) * k))
+                tx, ty = round(self.w - (REF_W - x1) * k), round(y1 * k)
+                cut = resample(v["x"], 0.0, 0.0, 1 / k, tw, th, self.mode)
+                img[ty : ty + th, tx : tx + tw] = np.rint(cut).clip(0, 255).astype(np.uint8)
             return img
 
         return _cached(self._key("layers", layers), draw)
 
     def client_image(self, popup: str | None) -> np.ndarray:
         """The client's pixels (BGR) with `popup` open (None: the map); not to be written."""
+        if self.on_main and popup is None:
+            return _cached(self._key("main"), lambda: np.full((self.h, self.w, 3), MAIN, np.uint8))
 
         def draw():
             look = LOOKS[popup] if popup is not None else None
@@ -819,17 +848,23 @@ class Scene:
         source = self.source or "screen"
         popup = self.popup
         self.events.append((source, x, y, popup))
+        if popup is None and self.on_main:
+            self.faults.append(f"a {source} tap on the main screen at ({x}, {y})")
+            return
         if popup is None:
             if source == "map" and self.queue:
                 self._open(self.queue.pop(0))
             elif source == "list" and self.list_queue:
                 self._open(self.list_queue.pop(0))
-            elif source == "screen":
+            elif source == "close" and self.map_x.contains(x, y):
+                self.map_closed += 1  # the visit leaves the map
+                self.on_main = True
+            elif source in ("screen", "close"):
                 # a popup's button or a close tap with nothing open lands on the map (it can
                 # open a mission there)
                 self.faults.append(f"a tap on the map with nothing open at ({x}, {y})")
             return
-        if source in ("map", "list"):
+        if source in ("map", "list", "close"):
             self.faults.append(f"{source} click under an open {popup} popup at ({x}, {y})")
 
         def on(role, inset=0.0):
@@ -1025,6 +1060,16 @@ def scene_game(monkeypatch, scene: Scene, tmp_path, **settings) -> SceneGame:
     monkeypatch.setattr(game_mod, "activate", lambda win: True)
     monkeypatch.setattr(mission_popup, "read", _once(mission_popup.read))
     monkeypatch.setattr(map_close, "look_of", _once(map_close.look_of))
+    real_close = map_redeem.big_close
+
+    def big_close(game):  # the map left at the end of a visit: its taps are "close"
+        scene.source = "close"
+        try:
+            real_close(game)
+        finally:
+            scene.source = None
+
+    monkeypatch.setattr(map_redeem, "big_close", big_close)
     scene.clock = Clock()
     monkeypatch.setattr(game_mod, "time", scene.clock)
     return g
@@ -1033,8 +1078,9 @@ def scene_game(monkeypatch, scene: Scene, tmp_path, **settings) -> SceneGame:
 # --- scenes that change with the virtual clock or with the bot's reads ---------------------
 class LateScene(Scene):
     """A game that hitches: a map click or a tap on the list opens its popup `delay` s
-    (virtual time) after it. A map click made while a popup is still coming is taken by
-    nothing; it is kept in `early` (x, y, the time the popup still needed)."""
+    (virtual time) after it. A map click, a list tap or a close tap made while a popup is
+    still coming is taken by nothing; it is kept in `early` (x, y, the time the popup still
+    needed)."""
 
     def __init__(self, *a, delay: float = 1.2, **k):
         super().__init__(*a, **k)
@@ -1050,13 +1096,15 @@ class LateScene(Scene):
 
     def press(self, x: int, y: int) -> None:
         self.tick()
-        queue = {"map": self.queue, "list": self.list_queue}.get(self.source or "")
-        if self.popup is None and queue is not None and (self.pending or queue):
-            self.events.append((self.source, x, y, None))
-            if self.pending is not None:
-                self.early.append((x, y, round(self.pending[1] - self.now(), 3)))
-            else:
-                self.pending = (queue.pop(0), self.now() + self.delay)
+        source = self.source or ""
+        if self.popup is None and self.pending is not None and source in ("map", "list", "close"):
+            self.events.append((source, x, y, None))
+            self.early.append((x, y, round(self.pending[1] - self.now(), 3)))
+            return
+        queue = {"map": self.queue, "list": self.list_queue}.get(source)
+        if self.popup is None and queue:
+            self.events.append((source, x, y, None))
+            self.pending = (queue.pop(0), self.now() + self.delay)
             return
         super().press(x, y)
 
