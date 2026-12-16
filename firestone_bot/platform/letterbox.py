@@ -1,22 +1,27 @@
 """Black bars around the game's picture in a frameless window (Windows), taken out of the
 client rect so that the atlas maps onto the picture (report 89H9TQ, 2026-12-15).
 
-A game put in fullscreen keeps the resolution it had in a window: that player's game, maximised
-at 1920x1010, went on drawing 1920x1010 in fullscreen, between two black bars 35 px tall on
-the 1920x1080 screen. A game that fills its screen has none (the owner's fullscreen,
-docs/MEASUREMENTS.md 4.2). The bot took the whole client for the picture: the interface style
-read as classic, the X's not found, the reads and taps 35 px off, until the player went back to
-a maximised window. The macOS backend measures its own bars on the window's own image
-(platform/mac/window.py); here they are measured on a capture of the screen, so only while the
-game is in front, and kept for the window's geometry.
+That player's game, in fullscreen on a 1920x1080 screen, drew a 1920x1010 picture between two
+black bars 35 px tall (why is not known: docs/MEASUREMENTS.md 2026-12-16; the owner's
+fullscreen fills its screen, 4.2). The bot took the whole client for the picture: the
+interface style read as classic, the X's not found, the reads and taps up to 60 px off (32 px
+at the dialogs' X), until the player went back to a maximised window. The macOS backend
+measures its own bars on the window's own image (platform/mac/window.py); here they are
+measured on a capture of the screen, so only while the game is in front, and kept for the
+window's geometry: measured again at the first read of the window with the game in front TTL s
+or more after (Game.focus, the foreground guard bringing the game back, the environment
+checks), so a feature that runs longer without one keeps its reading that long.
 
 A window with a frame draws its picture over its whole client (Unity's windowed modes): it is
 never measured. A capture whose bars could be a dark screen (a loading screen, bars on both
-axes or on one end only, a picture whose first line is black, an unlikely shape) reads as no
-bars: the bot then works as before this change. A change is read again on a second capture
-SETTLE s later, which decides: the first one may show the screen of the window that was in
-front a moment before. Bars once read are kept while their places stay black: a notification
-over one of them, or a dark screen in the picture, does not take them away.
+axes or on one end only, a picture whose first line is mostly black, an unlikely shape) reads
+as no bars: the bot then works as before this change. A bar line is judged on its middle part:
+an overlay in a corner of the screen over a bar (an FPS counter, a voice chat's widget) leaves
+it a bar line. A change is read again on a second capture SETTLE s later, which decides: the
+first one may show the screen of the window that was in front a moment before. Bars once read
+are kept for a reading without bars while one of their places stays black (a notification over
+one of them, a dark screen), and for one a rounding away; a reading with other bars replaces
+them (a picture whose edge rows are black reads as bigger bars, until a later reading).
 
 The bot's activity overlay is left out of captures from Windows 10 2004 on (gui/overlay.py);
 before, it sits in the client's top strip, so over a top bar, and the bars are not found.
@@ -46,6 +51,7 @@ NEAR = 2  # px: the picture is centred, its two bars differ by a rounding at mos
 EDGE_CONTENT = 0.5  # the picture's first line inside a bar: this share of it not black at least
 ASPECT = (1.2, 2.6)  # the picture's width over its height: 5:4 to a maximised ultrawide
 GONE = 0.5  # a bar's place showing the game over this share of it: the bar went
+CORNER = 0.2  # share of a line left out at each end when judged a bar line (corner overlays)
 TTL = 10.0  # s: a geometry's bars (or none) are measured again after this, the game in front
 SETTLE = 0.25  # s: a change is read again after this, on a second capture
 
@@ -66,7 +72,14 @@ def _pair(a: int, b: int) -> bool:
 
 
 def _dark(img: np.ndarray) -> np.ndarray:
-    return img[:, :, :3].max(axis=2) < BLACK_MAX
+    """Black pixels: every channel below BLACK_MAX (BGR or BGRA, the alpha left out)."""
+    return np.maximum(np.maximum(img[..., 0], img[..., 1]), img[..., 2]) < BLACK_MAX
+
+
+def _middle(n: int) -> slice:
+    """The middle part of a line of n px: CORNER of it left out at each end."""
+    m = int(n * CORNER)
+    return slice(m, n - m)
 
 
 def measure(img: np.ndarray) -> Bars:
@@ -78,8 +91,8 @@ def measure(img: np.ndarray) -> Bars:
     if h == 0 or w == 0:
         return NO_BARS
     dark = _dark(img)
-    top, bottom = _ends(dark.mean(axis=1) >= LINE_DARK)
-    left, right = _ends(dark.mean(axis=0) >= LINE_DARK)
+    top, bottom = _ends(dark[:, _middle(w)].mean(axis=1) >= LINE_DARK)
+    left, right = _ends(dark[_middle(h)].mean(axis=0) >= LINE_DARK)
     rows, cols = _pair(top, bottom), _pair(left, right)
     if rows == cols:
         return NO_BARS
@@ -98,13 +111,20 @@ def measure(img: np.ndarray) -> Bars:
 
 
 def gone(img: np.ndarray, bars: Bars) -> bool:
-    """Whether the places of `bars` show the game now, each of them mostly not black: the bars
-    went (another resolution), rather than hidden in part by a window in front (a
-    notification over a corner) or dark with the screen."""
+    """Whether the places of `bars` show the game now, each of them mostly not black (in the
+    middle part of its lines, as measure() reads them): the bars went (another resolution),
+    rather than hidden in part by a window in front (a notification over a corner) or dark
+    with the screen."""
     h, w = img.shape[:2]
     top, bottom, left, right = bars
     dark = _dark(img)
-    places = [dark[:top], dark[h - bottom :], dark[:, :left], dark[:, w - right :]]
+    across, down = _middle(w), _middle(h)
+    places = [
+        dark[:top, across],
+        dark[h - bottom :, across],
+        dark[down, :left],
+        dark[down, w - right :],
+    ]
     sizes = (top, bottom, left, right)
     places = [p for p, n in zip(places, sizes, strict=True) if n and p.size]
     return bool(places) and all(1.0 - float(p.mean()) >= GONE for p in places)
@@ -132,10 +152,11 @@ def describe(bars: Bars) -> str:
 
 class Letterbox:
     """The bars of the game's window: measured while the game is in front, kept for the
-    window's geometry and measured again every TTL s (in front). A reading that differs from
-    what is kept is read again SETTLE s later, on a second capture, which decides. Bars kept
-    are not dropped for a reading without them while their places stay black (gone()), nor
-    changed for one a rounding away (near())."""
+    window's geometry and measured again at a read TTL s or more after (in front). A reading
+    that differs from what is kept is read again SETTLE s later, on a second capture, which
+    decides. Bars kept are not dropped for a reading without them while one of their places
+    stays black (gone()), nor changed for one a rounding away (near()); other bars replace
+    them."""
 
     def __init__(self) -> None:
         self._lock = threading.Lock()

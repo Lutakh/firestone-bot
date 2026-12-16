@@ -120,6 +120,10 @@ def note_environment(fields: dict[str, str]) -> None:
         if fields.get("client", _env.get("client")) != _env.get("client"):
             # a capture size of the previous window would contradict the new one
             fields.setdefault("capture", "-")
+        if "client" in fields and "letterbox" not in fields:
+            # window_fields gives black bars only when there are some: gone since (the
+            # player's window maximised again, report 89H9TQ: review of the letterbox fix)
+            _env.pop("letterbox", None)
         _env.update(system_fields())
         _env.update(fields)
         key = _stable(_env)

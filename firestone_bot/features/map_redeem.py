@@ -29,7 +29,7 @@ from firestone_bot.features.map_close import (
     read_after,
     wait_gone,
 )
-from firestone_bot.features.map_start import LATE_MS, map_start
+from firestone_bot.features.map_start import LATE_MS, LATE_POLL_MS, map_start
 from firestone_bot.game import Game, StepAborted
 from firestone_bot.state import MapState
 from firestone_bot.vision import atlas, close_x, gems, layouts
@@ -43,6 +43,7 @@ CHECKS_CAP = 12  # completed missions claimed per visit (one per loop; SafetyCap
 # with four missions done at once, owner's cycle 2026-09-07)
 TAP_MS = 1000  # after a press on a popup's button: the screen-change wait or the sleep
 STUCK = "a mission popup stays open"  # StepAborted: the runner leaves the map
+X_STAYS = "the map's X stays"  # StepAborted at the end with Campaign=0: the same
 # What a free speed-up came to (_speed_up)
 DONE, GEM_MET, LEFT_OPEN = "done", "gem met", "left open"
 
@@ -123,7 +124,7 @@ def _checks(g: Game, watch: Watch | None = None) -> bool:
             g.toast("Mission Check", "Mission is already complete!", 1.5)
         before = look(g)
         g.tap(atlas.MR_FIRST_MISSION, 1000)  # hover then click (a bare click can be lost)
-        tapped = g.now()
+        tapped = g.clicked_at
         g.wait_still()  # fast timing: the popup has scaled in before it is read
         p = read_after(g, before)
         watch.ref, watch.clicked, watch.outcome = before, None, None
@@ -219,6 +220,9 @@ def map_redeem(g: Game) -> None:
         if g.found(atlas.MAP_TROOP_IDLE):
             g.toast("Troop Check", "Idle troops found - starting maps", 1.5)
             g.heartbeat("Map: Free troops found", important=True)
+            # the first map click comes 1.7 s after the list tap in fast timing: a popup that
+            # tap opens later would come over it (review of the 89H9TQ fix, 2026-12-16)
+            _wait_listed(g, watch)
             if not map_start(g, watch):
                 raise StepAborted(STUCK)
         else:
@@ -268,9 +272,8 @@ def map_redeem(g: Game) -> None:
 
 def _wait_listed(g: Game, watch: Watch) -> None:
     """The last tap on the mission list, when it showed nothing: waited out until LATE_MS
-    after the tap returned, so that a popup it opens late is open when map_clear reads (as
-    map_start waits its clicks out; it counts from the click, this from the end of the
-    tap's settle, up to 1 s later: a margin)."""
+    after its click, as map_start waits its clicks out, so that a popup it opens late is open
+    when the next read is made (map_start's first, or map_clear's)."""
     if watch.listed is None:
         return
     end = watch.listed + LATE_MS / 1000
@@ -294,19 +297,24 @@ def _map_x(g: Game) -> bool:
 
 
 def _leave_map(g: Game) -> None:
-    """Campaign=0: the map left by its X, then read again. An X still there (the tap lost
-    in a hitch of the game) is tapped once more; one there after that ends the visit stuck
-    (the runner's recovery leaves the map). No X at all: the map is not open (go_map gave
-    up, or a stray tap left it), nothing is tapped: big_close's blind tap would be on the
-    classic main screen's gear, and its settings window would take the heroes' clicks
-    (review of the 89H9TQ fix)."""
-    for attempt in range(3):
-        if not _map_x(g):
-            if attempt == 0:
-                g.status("Map: no X at the top right (the map is not open), nothing to close")
-            return
-        if attempt == 2:
-            break
+    """Campaign=0: the map left by its X, then read again until LATE_MS after the click (a
+    tap the game takes late, in a hitch). An X still there then (the tap lost) is tapped once
+    more; one there after that ends the visit (the runner's recovery leaves the map). Tapped
+    again sooner, a late tap's map would have closed under the second one, which then went
+    to the main screen's gear: the settings window, under the hero step (review of the
+    89H9TQ fix, 2026-12-16). No X at all: the map is not open (go_map gave up, or a stray
+    tap left it), nothing is tapped: big_close's blind tap would be on that gear too."""
+    if not _map_x(g):
+        g.status("Map: no X at the top right (the map is not open), nothing to close")
+        return
+    for _ in range(2):
         big_close(g)
+        end = (g.clicked_at if g.clicked_at is not None else g.now()) + LATE_MS / 1000
+        while _map_x(g):
+            if end - g.now() <= 0.001:
+                break
+            g.sleep(min(LATE_POLL_MS, (end - g.now()) * 1000))
+        else:
+            return
     g.status("Map: the map's X stays after two taps; map section stopped")
-    raise StepAborted(STUCK)
+    raise StepAborted(X_STAYS)

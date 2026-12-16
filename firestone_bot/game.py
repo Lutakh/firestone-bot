@@ -178,6 +178,7 @@ class Game:
         self.window: WindowInfo | None = None
         self.vp: Viewport | None = None
         self._bars_said = NO_BARS  # the black bars last said (refresh_window)
+        self._bars_handle: int | None = None  # the game window they were said for
         self.actions: list[str] = []  # dry-run / debug trace
         self.vars: dict[str, int] = {}  # AHK globals shared between feature functions
         self.heartbeat_cb: Callable[[str, bool, bool], None] | None = None
@@ -197,6 +198,8 @@ class Game:
         # injected event; raises GameNotInFront rather than click into another window
         self.front_guard = None
         self._pointer: tuple[int, int] | None = None  # last screen pixel the bot moved to
+        # Game.now of the last click (map_redeem waits LATE_MS from it, as map_start does)
+        self.clicked_at: float | None = None
 
     @property
     def ms(self):
@@ -214,11 +217,21 @@ class Game:
 
     def _note_bars(self, win: WindowInfo) -> None:
         """A status line when the black bars around the game's picture change: a fullscreen
-        game drawn at another resolution than the screen's (platform/letterbox.py); the
-        client rect is the picture already."""
+        game drawn smaller than its screen (platform/letterbox.py); the client rect is the
+        picture already. A new game window (a relaunch) that is frameless and shows none yet
+        says nothing: it is measured with the game in front only, and its first screens are
+        dark (review of the letterbox fix, 2026-12-16: a false "no black bars" line, then the
+        bars again, at relaunches)."""
         bars = getattr(win, "bars", NO_BARS)
-        if not win.client.w or bars == self._bars_said:
-            return  # minimised (no bars read), or nothing new
+        if not win.client.w:
+            return  # minimised: no bars read
+        if win.handle != self._bars_handle:
+            self._bars_handle = win.handle
+            if not any(bars) and win.outer == win.client:
+                self._bars_said = NO_BARS
+                return
+        if bars == self._bars_said:
+            return
         self._bars_said = bars
         if any(bars):
             self.status(
@@ -242,13 +255,16 @@ class Game:
             front = activate(win)
             if front is False and self.front_guard is None:
                 log.warning("focus: the game window could not be brought to the foreground")
-            if win.client.w == 0:  # was minimised: read the restored client rect
-                self.sleep(500)
-                self.refresh_window()
-            elif front and win.outer == win.client:
-                # frameless, no bars taken out: they are measured with the game in front
-                # only (Windows, platform/letterbox.py), so read again now that it is
-                self.refresh_window()
+            try:
+                if win.client.w == 0:  # was minimised: read the restored client rect
+                    self.sleep(500)
+                    self.refresh_window()
+                elif front and win.outer == win.client:
+                    # frameless, no bars taken out: they are measured with the game in front
+                    # only (Windows, platform/letterbox.py), so read again now that it is
+                    self.refresh_window()
+            except GameWindowNotFound:  # gone since the first read (closed, crashed)
+                log.warning("focus: game window not found")
 
     def _front(self) -> bool:
         """Before an injected event: the game window must be the foreground window, or
@@ -351,6 +367,7 @@ class Game:
         if not self.dry_run:
             self._front_at_pointer()
             inp.click()
+        self.clicked_at = self.now()
 
     def click_at(self, x: int, y: int, anchor=None) -> None:
         """AHK `Click x, y` (moves then clicks, no sleep in between)."""
@@ -376,6 +393,7 @@ class Game:
             self._front()
             inp.move(sx, sy)
             inp.click()
+        self.clicked_at = self.now()
 
     def click_screen_if_calm(self, sx: int, sy: int) -> bool:
         """click_screen() for a click that cannot be undone, decided on a read just before

@@ -1,6 +1,6 @@
 """Black bars around the game's picture (platform/letterbox.py). Report 89H9TQ (2026-12-15): a
-game put in fullscreen at the 1920x1010 it had in a window, between two bars 35 px tall on a
-1920x1080 screen; the bot took the whole client for the picture. The pictures here are
+game in fullscreen on a 1920x1080 screen drew a 1920x1010 picture between two bars 35 px tall
+(why is not known); the bot took the whole client for the picture. The pictures here are
 synthetic (the repo's real captures are black outside the parts their tests read): colour
 everywhere, a black block inside as a game's shadows; numpy only."""
 
@@ -155,9 +155,27 @@ def test_a_picture_whose_first_line_is_dark_is_not_read():
     assert measure(img) == NO_BARS
 
 
+def test_an_overlay_in_a_corner_over_a_bar_leaves_the_bars_read():
+    """An FPS counter, a voice chat's widget, a performance widget: drawn over a bar in a
+    corner of the screen, for as long as they are on. A bar line is judged on its middle
+    part (review of the letterbox fix, 2026-12-16: their lit rows read as none, after every
+    relaunch too)."""
+    box, clock = Letterbox(), Clock()
+    for x, y, w, h in [(4, 4, 24, 12), (0, 0, 180, 90), (10, 10, 220, 60), (1600, 960, 300, 120)]:
+        img = BARRED.copy()
+        img[y : y + h, x : x + w, :3] = 230
+        assert measure(img) == BARS, (x, y, w, h)
+        assert not gone(img, BARS)
+        clock.t += lb.TTL
+        assert fit(box, frameless(), Grabs(img), clock).bars == BARS  # read from the first sight
+    pillars = pad(picture(1080, 1440), left=240, right=240)  # bars at the sides, a widget at
+    pillars[1000:1060, 20:200, :3] = 230  # the bottom left
+    assert measure(pillars) == (0, 0, 240, 240)
+
+
 def test_a_window_over_a_bar_breaks_the_reading_not_the_bars_kept():
     note = BARRED.copy()
-    note[1050:1070, 1500:1800, :3] = 180  # a notification over the bottom bar
+    note[1050:1070, 1500:1800, :3] = 180  # a notification over the bottom bar, to its middle
     assert measure(note) == NO_BARS
     assert not gone(note, BARS)
     assert not gone(np.zeros_like(BARRED), BARS)  # a black screen: the bars may be there
@@ -234,6 +252,22 @@ def test_bars_kept_stay_through_a_dark_screen_and_a_window_over_one():
         assert grab.calls == 1 and clock.paused == []  # no change: not read twice
 
 
+def test_overlays_in_the_corners_of_a_dark_screen_leave_the_bars_kept():
+    """A dark screen (no reading) with overlays in the corners over both bars, on more than
+    half of their lines but mostly outside their middle parts: the bars are kept, gone()
+    judging the middle part as measure() does (review of the letterbox fix, 2026-12-16)."""
+    box, clock, win = Letterbox(), Clock(), frameless()
+    fit(box, win, Grabs(BARRED), clock)
+    dark = np.zeros_like(BARRED)
+    for rows in (slice(0, 35), slice(1045, 1080)):
+        dark[rows, :576, :3] = 230
+        dark[rows, 1344:, :3] = 230
+    assert measure(dark) == NO_BARS and not gone(dark, BARS)
+    clock.t += lb.TTL
+    grab = Grabs(dark)
+    assert fit(box, win, grab, clock).bars == BARS and grab.calls == 1
+
+
 def test_bars_that_went_are_dropped_on_the_second_capture():
     box, clock, win = Letterbox(), Clock(), frameless()
     fit(box, win, Grabs(BARRED), clock)
@@ -301,6 +335,48 @@ def test_the_bars_are_said_once_and_their_end_too(monkeypatch):
         "bottom): the bot works inside the picture, 1920x1010"
     )
     assert lines == [said, "Window: no black bars around the game's picture any more"]
+
+
+def test_a_relaunched_game_says_its_bars_once_they_are_measured(monkeypatch):
+    """A relaunch is a new window: read before it is in front, or on its dark first screens,
+    it shows no bars yet, which is not said ("no black bars any more" and then the bars again
+    at every relaunch: review of the letterbox fix, 2026-12-16). A new window with a frame has
+    none: said."""
+    g = Game(Settings(), time_scale=0.0001)
+    lines: list[str] = []
+    g.status_cb = lines.append
+    new = frameless(handle=0x52)
+    barred_new = replace(new, client=Rect(0, 35, 1920, 1010), bars=BARS)
+    wins = iter([BARRED_WIN, new, new, barred_new, replace(framed(), handle=0x53)])
+    monkeypatch.setattr(game_mod, "find_game_window", lambda: next(wins))
+    for _ in range(5):
+        g.refresh_window()
+    said = (
+        "Window: black bars around the game's picture (35 px at the top and 35 px at the "
+        "bottom): the bot works inside the picture, 1920x1010"
+    )
+    assert lines == [said, said, "Window: no black bars around the game's picture any more"]
+
+
+def test_a_game_gone_during_focus_does_not_stop_the_run(monkeypatch):
+    """The window read again by focus() (frameless, or restored from minimised) gone since
+    the first read: logged, as the first read's, not raised into the cycle (review of the
+    letterbox fix, 2026-12-16: 'Crashed, see log' instead of a relaunch at the next cycle)."""
+    g = Game(Settings(), time_scale=0.0001)
+    minimised = replace(frameless(), client=Rect(0, 0, 0, 0))
+    monkeypatch.setattr(game_mod, "activate", lambda win: True)
+    for first in (frameless(), minimised):
+        reads: list[int] = []
+
+        def find(first=first, reads=reads):
+            reads.append(1)
+            if len(reads) > 1:
+                raise game_mod.GameWindowNotFound("gone")
+            return first
+
+        monkeypatch.setattr(game_mod, "find_game_window", find)
+        g.focus()
+        assert len(reads) == 2
 
 
 def test_focus_reads_a_frameless_window_again_once_the_game_is_in_front(monkeypatch):

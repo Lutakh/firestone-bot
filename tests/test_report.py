@@ -165,6 +165,17 @@ def test_a_new_window_drops_the_old_capture_size(fresh_env):
     assert _env_of(fresh_env()[-1])["capture"] == "-"
 
 
+def test_black_bars_gone_leave_the_environment(fresh_env):
+    """Report 89H9TQ's run: fullscreen between black bars, then a maximised window. The bars
+    stayed in every later Environment line (review of the letterbox fix, 2026-12-16)."""
+    bars = "black bars 35 px at the top and 35 px at the bottom, out of the client"
+    report.note_environment({"client": "1920x1010 at (0,35)", "letterbox": bars})
+    report.note_environment({"style": "new"})  # no window read: kept
+    assert _env_of(fresh_env()[-1])["letterbox"] == bars
+    report.note_environment({"client": "1920x1009 at (0,23)", "window": "'Firestone' maximized"})
+    assert "letterbox" not in _env_of(fresh_env()[-1])
+
+
 class _Answer(io.BytesIO):
     def __enter__(self):
         return self

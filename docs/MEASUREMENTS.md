@@ -1109,6 +1109,16 @@ Shadow missions came with game 8.2.2 (2024-11-12): 2 squads, about 7 h. Client p
   centred with the map capture; it draws it at the corner, canvas-scaled, for the end's test at
   every shape (corner_x). Docs: three. The [Actions] switches' audit found one more, outside
   this fix (AlchCollect: BACKLOG).
+- Second review (2026-12-16, with the bars): for the map's end, 6 of 7 findings confirmed. A tap
+  on the map's X the game takes 1.5 to 2.5 s late was tapped again once the map had closed, on
+  the main screen's gear (the settings window: a false stop, or the window under the hero step):
+  the X is now read until LATE_MS after the click before a second tap. In fast timing the first
+  map click came 1.7 s after a list tap that showed nothing, under its popup 2 to 3 s late:
+  waited out too, from the click (Game.clicked_at; it was counted from after the tap's 1 s
+  settle). A stop at the end said 'a mission popup stays open': 'the map's X stays'. Tests: the
+  wait before the campaign at every delay, the wait's bound, the X readers on real main-screen
+  crops (the gear is 56 levels from DIALOG_CLOSE_X's colour, its variation 30). Refuted: a hover
+  tint of the classic gear (the owner's captures with the pointer on it show none).
 
 ## 2026-12-16 — a fullscreen game picture between black bars (report 89H9TQ, a player's captures)
 
@@ -1125,11 +1135,27 @@ Shadow missions came with game 8.2.2 (2024-11-12): 2 squads, about 7 h. Client p
   there is not known (its resolution setting, probably: a maximised window's client is 1920x1009
   on that screen); on the owner's fullscreen the picture fills the screen (4.2).
 - The rules of platform/letterbox.py, from that: a bar line is 99.5 % black at least (every
-  channel under 12); bars on one axis only, at both ends, 2 px at least, within 2 px of each
+  channel under 12) in its middle 60 % (an overlay in a corner over a bar: an FPS counter, a
+  voice chat's widget); bars on one axis only, at both ends, 2 px at least, within 2 px of each
   other (the odd px of a centred picture); the picture's first line inside each bar half not
   black at least (a loading screen's logo on black reads as no bars); the picture's shape
   1.2..2.6. Measured on a capture of the screen, the game in front, for a frameless window only
-  (a window with a frame draws its picture over its whole client), every 10 s; a change is read
-  again 0.25 s later and the second capture decides (the first after the game comes in front can
-  still show the window that was there); bars read are kept while their places stay black (a
-  notification over one of them), dropped when each place is half not black at least.
+  (a window with a frame draws its picture over its whole client), again at the first read of
+  the window with the game in front 10 s or more after; a change is read again 0.25 s later and
+  the second capture decides (the first after the game comes in front can still show the window
+  that was there); bars read are kept for a reading without bars while one of their places stays
+  black (a notification over one of them), dropped when each place is half not black at least;
+  other bars replace them.
+- Review of the fix (2026-12-16, with the map's end: four reviewers, each finding verified): for
+  the bars, the 8 findings of their two reviewers confirmed, and 5 of the docs' one. A corner
+  overlay over a bar (a Steam FPS counter, an OSD, a voice widget: Unity draws its bars on the
+  window's back buffer, which such overlays draw on) broke the whole-line rule from the first
+  sight on, after every relaunch too: the middle part only. The Environment kept 'letterbox'
+  after the bars went (that report's own run: fullscreen, then maximised): dropped with a client
+  that has none. Game.focus()'s new read of a frameless window was not guarded: a game gone in
+  the 2 ms between activate() and it ended the run ('Crashed, see log'). A relaunch said 'no
+  black bars any more', then the bars again: a new window says nothing until its bars are read.
+  The mask took 55 ms at 1080p (np.maximum: 6 ms, the same mask). The rest: wording (the cause
+  of the 1010 px, the errors up to 60 px rather than 35, the 10 s, two misses captured rather
+  than three). On the 578 images of the repository and the report's 9, the middle-part rule
+  reads as the whole-line one.

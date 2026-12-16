@@ -386,14 +386,17 @@ def test_a_popup_the_reader_cannot_see_that_opens_late(monkeypatch, tmp_path, wa
 
 
 @pytest.mark.parametrize("timing", ["safe", "fast"])
+@pytest.mark.parametrize("delay", [1.5, 2.0, 2.3, 2.6, 2.95])
 def test_what_the_list_tap_opens_late_is_closed_before_the_first_map_click(
-    monkeypatch, tmp_path, timing
+    monkeypatch, tmp_path, timing, delay
 ):
     """The list tap's popup, of another style, shows after the reads of the check: the
     look before that tap goes with the visit to the troops (map_redeem's Watch), so the
     change is seen before the map is searched and clicked, and closed beside, never clicked
-    through (the hitch delays the mission's popup too)."""
-    s = screens.LateScene(1920, 1009, delay=1.5)
+    through (the hitch delays the mission's popup too). Up to LATE_MS late: in fast timing
+    the first map click came 1.7 s after the list tap, under a popup 2 s late or more
+    (review of the 89H9TQ fix, 2026-12-16): that tap is waited out first."""
+    s = screens.LateScene(1920, 1009, delay=delay)
     s.list_queue, s.queue, s.idle = ["paid+rb"], ["start"], 2
     _detect(monkeypatch, s, POINTS[:1])
     g = _game(monkeypatch, tmp_path, s, "rb-late-list", Timing=timing)
@@ -474,17 +477,56 @@ def test_a_popup_shown_during_the_north_drag_is_handled_and_the_map_put_back(
     assert [e[0] for e in s.events][:4] == ["map", "drag", "screen", "drag"], s.events
 
 
-def test_a_list_popup_shown_after_the_checks_is_closed_before_the_campaign(monkeypatch, tmp_path):
-    """No idle troops (the owner's usual visit) and the list tap's popup 1.8 s late, after
-    the checks' reads: closed by its X before the campaign icon is tapped."""
-    s = screens.LateScene(1920, 1009, delay=1.8)
+@pytest.mark.parametrize("delay", [1.8, 2.3, 2.6, 2.95])
+@pytest.mark.parametrize("timing", ["safe", "fast"])
+def test_a_list_popup_shown_after_the_checks_is_closed_before_the_campaign(
+    monkeypatch, tmp_path, timing, delay
+):
+    """No idle troops (the owner's usual visit) and the list tap's popup up to LATE_MS late,
+    after the checks' reads: closed by its X before the campaign icon is tapped, none on its
+    way then (the wait before the end is the campaign's too: review of the 89H9TQ fix)."""
+    s = screens.LateScene(1920, 1009, delay=delay)
     s.list_queue, s.idle = ["paid"], 0
     seen = []
-    monkeypatch.setattr(map_redeem, "claim_campaign", lambda g: (s.tick(), seen.append(s.popup)))
-    g = _game(monkeypatch, tmp_path, s, "late-campaign", Timing="fast", Campaign="1")
+
+    def claim(g):
+        s.tick()
+        seen.append((s.popup, s.pending))
+
+    monkeypatch.setattr(map_redeem, "claim_campaign", claim)
+    g = _game(monkeypatch, tmp_path, s, "late-campaign", Timing=timing, Campaign="1")
     map_redeem.map_redeem(g)
-    assert seen == [None] and s.closed_x == 1 and s.faults == []
+    assert seen == [(None, None)] and s.closed_x == 1 and s.faults == [] and s.early == []
     assert s.map_closed == 0  # the campaign's claim leaves the map (its own BigClose)
+
+
+@pytest.mark.parametrize("timing", ["safe", "fast"])
+def test_the_end_waits_only_for_a_list_tap_that_showed_nothing(monkeypatch, tmp_path, timing):
+    """A list tap that showed a popup (every visit of report 89H9TQ: a mission in progress)
+    leaves nothing to wait for at the end; one that showed nothing is waited out until
+    LATE_MS after its click, no longer (review of the 89H9TQ fix, 2026-12-16)."""
+    waits = []
+    real = map_redeem._wait_listed
+
+    def wait(g, watch):
+        start = g.now()
+        real(g, watch)
+        waits.append((watch.listed, start, g.now()))
+
+    monkeypatch.setattr(map_redeem, "_wait_listed", wait)
+    s = screens.Scene(1920, 1009)
+    s.list_queue, s.idle = ["paid"], 0
+    g = _game(monkeypatch, tmp_path, s, f"no-wait-{timing}", Timing=timing)
+    map_redeem.map_redeem(g)
+    assert [(listed, round(end - start, 3)) for listed, start, end in waits] == [(None, 0.0)]
+    waits.clear()
+    s = screens.Scene(1920, 1009)
+    s.idle = 0  # the list tap shows nothing
+    g = _game(monkeypatch, tmp_path, s, f"wait-{timing}", Timing=timing)
+    map_redeem.map_redeem(g)
+    ((listed, start, end),) = waits
+    assert listed is not None and s.map_closed == 1
+    assert end - listed <= map_start.LATE_MS / 1000 + 0.001 or end == start
 
 
 @pytest.mark.parametrize("delay", [1.8, 2.3, 2.6, 2.95])
@@ -549,10 +591,82 @@ def test_a_map_x_that_stays_stops_the_map_section(monkeypatch, tmp_path):
     s = LostClose(1920, 1009, lost=5)
     s.idle = 0
     g = _game(monkeypatch, tmp_path, s, "stuck-close", Timing="fast")
-    with pytest.raises(StepAborted, match=map_redeem.STUCK):
+    with pytest.raises(StepAborted, match=map_redeem.X_STAYS):
         map_redeem.map_redeem(g)
     assert [e[0] for e in s.events].count("close") == 2 and s.faults == []
     assert "Map: the map's X stays after two taps; map section stopped" in g.lines
+
+
+class SlowClose(screens.Scene):
+    """The first tap on the map's X closes the map `delay` s later: taken late in a hitch,
+    not lost."""
+
+    def __init__(self, *a, delay: float = 2.0, **k):
+        super().__init__(*a, **k)
+        self.delay = delay
+        self.due: float | None = None
+
+    def tick(self):
+        super().tick()
+        if self.due is not None and self.now() >= self.due:
+            self.due = None
+            self.map_closed += 1
+            self.on_main = True
+
+    def press(self, x, y):
+        self.tick()
+        if (
+            self.source == "close"
+            and not self.map_closed
+            and self.due is None
+            and self.popup is None
+            and self.map_x.contains(x, y)
+        ):
+            self.events.append(("close", x, y, None))
+            self.due = self.now() + self.delay
+            return
+        super().press(x, y)
+
+
+@pytest.mark.parametrize("delay", [1.0, 1.6, 2.0, 2.4, 2.9])
+@pytest.mark.parametrize("timing", ["safe", "fast"])
+def test_a_tap_on_the_map_x_taken_late_is_not_made_again(monkeypatch, tmp_path, timing, delay):
+    """The map closing up to LATE_MS after the tap on its X: no second tap, which would land
+    on the main screen's gear (the settings window under the hero step, or a false stop:
+    review of the 89H9TQ fix, 2026-12-16)."""
+    s = SlowClose(1920, 1009, delay=delay)
+    s.idle = 0
+    g = _game(monkeypatch, tmp_path, s, f"slow-close-{timing}-{delay}", Timing=timing)
+    map_redeem.map_redeem(g)
+    assert [e[0] for e in s.events].count("close") == 1 and s.map_closed == 1
+    assert s.faults == [], s.faults
+
+
+@pytest.mark.parametrize("key", ["main_moon", "main_sale", "main_gear", "snow_chest", "dragon"])
+@pytest.mark.parametrize("style", ["classic", "new"])
+def test_the_map_x_is_not_read_on_real_main_screens(monkeypatch, style, key):
+    """Real main-screen crops with orange art or the gear in the top-right area
+    (tests/test_close_x.py's fixture): neither reader sees an X, in either style. The bench's
+    main screen is a flat colour (review of the 89H9TQ fix: a probe loosened to read the
+    gear passed every test; the gear is 56 levels from its colour, its variation 30)."""
+    from firestone_bot import game as game_mod
+    from firestone_bot.game import Game
+    from firestone_bot.platform import capture
+    from firestone_bot.platform.types import Rect, WindowInfo
+    from firestone_bot.settings import Settings
+    from tests.test_close_x import client_with
+
+    img = client_with(key)
+    h, w = img.shape[:2]
+    c = Rect(0, 0, w, h)
+    win = WindowInfo(1, "Firestone", 1, "Firestone.exe", c, c, True, False)
+    monkeypatch.setattr(game_mod, "find_game_window", lambda: win)
+    monkeypatch.setattr(capture, "grab", lambda r: img[r.y : r.y + r.h, r.x : r.x + r.w])
+    g = Game(Settings())
+    g.refresh_window()
+    g.style = style
+    assert not g.found(atlas.DIALOG_CLOSE_X)
+    assert not map_redeem._map_x(g)
 
 
 @pytest.mark.parametrize("style", ["classic", "new"])
