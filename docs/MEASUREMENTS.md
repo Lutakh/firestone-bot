@@ -84,7 +84,10 @@ Conclusions:
   `scale = min(client_w / 1920, client_h / 1080)`; widgets are anchored to the screen edges (the
   coin keeps a constant 348 canvas px from the right edge and 51 from the top at every size,
   including the non-16:9 ones). At non-16:9 sizes the extra space goes between the anchored
-  groups, not around the content.
+  groups, not around the content. Exceptions seen since: the macOS Fullscreen Space (a 16:9
+  canvas between 94 px black bars, see macOS below; the bot needs Fullscreen OFF there) and a
+  player's fullscreen 1920x1080 client showing a 1920x1010 picture between two black bars 35 px
+  tall (report 89H9TQ, 2026-12-15: see 2026-12-16 below).
 - The plan's uniform "scale + centre" model is exact only when the live client has the SAME
   aspect as the reference (1920:1009). Check at 1280x673: coin error 1.0 px. At 16:9 it is wrong:
   1280x720 gives a 15x21 px error on the coin, fullscreen 1920x1080 a 22x32 px error.
@@ -1106,3 +1109,27 @@ Shadow missions came with game 8.2.2 (2024-11-12): 2 squads, about 7 h. Client p
   centred with the map capture; it draws it at the corner, canvas-scaled, for the end's test at
   every shape (corner_x). Docs: three. The [Actions] switches' audit found one more, outside
   this fix (AlchCollect: BACKLOG).
+
+## 2026-12-16 — a fullscreen game picture between black bars (report 89H9TQ, a player's captures)
+
+- The log: client 1920x1080 at (0, 0), "fullscreen", from 16:41 to 17:03 (the game restarted at
+  16:53, fullscreen again): "Interface style: classic", twice "main screen not reached, assuming
+  classic", nine "Expected screen (dialog_close_x) did not appear", two misses of the classic
+  bag's X, twelve "brown title bar but no close X". From 17:03:47 a window, resized until
+  17:04:24 and then maximised (1920x1009 at (0, 23)): "Interface style: new" at 17:04:29, and
+  the bot ran as usual.
+- The eight captures from 16:48 to 17:03: 1920x1080, rows 0..34 and 1045..1079 pure black (every
+  pixel 0, 0, 0), the picture 1920x1010 between them; its first and last rows and columns are
+  99.9 % not black at least (a pixel with every channel under 12 counted black). The capture of
+  17:05 (the maximised window, 1920x1009): no black row or column. Why the game drew 1920x1010
+  there is not known (its resolution setting, probably: a maximised window's client is 1920x1009
+  on that screen); on the owner's fullscreen the picture fills the screen (4.2).
+- The rules of platform/letterbox.py, from that: a bar line is 99.5 % black at least (every
+  channel under 12); bars on one axis only, at both ends, 2 px at least, within 2 px of each
+  other (the odd px of a centred picture); the picture's first line inside each bar half not
+  black at least (a loading screen's logo on black reads as no bars); the picture's shape
+  1.2..2.6. Measured on a capture of the screen, the game in front, for a frameless window only
+  (a window with a frame draws its picture over its whole client), every 10 s; a change is read
+  again 0.25 s later and the second capture decides (the first after the game comes in front can
+  still show the window that was there); bars read are kept while their places stay black (a
+  notification over one of them), dropped when each place is half not black at least.

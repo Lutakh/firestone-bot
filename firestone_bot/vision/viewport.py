@@ -3,7 +3,9 @@
 Measured in plan step 4.2 (docs/MEASUREMENTS.md): the game uses a Unity canvas with a
 1920x1080 reference, `scale = min(client_w / 1920, client_h / 1080)`, and widgets anchored to
 the screen edges. There is NO letterbox: at a non-16:9 client the extra space goes between the
-anchored groups.
+anchored groups. (A fullscreen game drawn at another resolution than the screen's sits
+between black bars: the window backends take them out of the client rect, see
+platform/letterbox.py.)
 
 Atlas numbers are AHK screen coordinates taken on the reference client `REF` (1920x1009, i.e.
 canvas scale 1009/1080). Mapping a logical point to the live client therefore needs an anchor:

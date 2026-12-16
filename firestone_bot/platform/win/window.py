@@ -6,9 +6,11 @@ import ctypes
 import logging
 from ctypes import wintypes
 
+from ..letterbox import Letterbox
 from ..types import GameWindowNotFound, Rect, WindowInfo, exe_of_pid, game_pids, same_window
 
 log = logging.getLogger("firestone_bot.platform.window")
+_LETTERBOX = Letterbox()  # the game window's black bars, kept for its geometry
 user32 = ctypes.windll.user32
 kernel32 = ctypes.windll.kernel32
 
@@ -89,7 +91,12 @@ def find_game_window() -> WindowInfo:
         best = iconic
     if best is None:
         raise GameWindowNotFound("Firestone process found but no visible window")
-    return best
+    # a fullscreen game drawn at another resolution than the screen's: its black bars out of
+    # the client rect (report 89H9TQ, 2026-12-15)
+    from .. import capture
+
+    win = best
+    return _LETTERBOX.fit(win, capture.grab, lambda: is_foreground(win))
 
 
 def is_foreground(win: WindowInfo) -> bool:
@@ -202,7 +209,7 @@ def set_client_size(win: WindowInfo, w: int, h: int, x: int = 0, y: int = 0) -> 
 
     user32.ShowWindow(win.handle, _SW_RESTORE)
     time.sleep(0.5)
-    win = find_game_window()
+    win = _info(win.handle)  # its whole client: black bars, if any, are part of it
     fw = win.outer.w - win.client.w
     fh = win.outer.h - win.client.h
     user32.SetWindowPos(win.handle, 0, x, y, w + fw, h + fh, 0x0004 | 0x0040)  # NOZORDER|SHOW

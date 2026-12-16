@@ -211,6 +211,21 @@
   action. Fix prepared, not applied: skip the start click when the switch is off and the slot
   reads finished (not_running misses, complete hits).
 
+- A fullscreen game picture between black bars (report 89H9TQ, fixed 2026-12-16): that player's
+  game, in fullscreen on a 1920x1080 screen, drew a 1920x1010 picture between two black bars
+  35 px tall (the eight captures from 16:48 to 17:03), and the bot took the whole client for the
+  picture (MEASUREMENTS "No letterbox", measured on the owner's fullscreen): the interface style
+  read as classic ("main screen not reached"), a dialog's X not found nine times (three of them
+  captured), a bag's X twice, until the player went back to a window (maximised from 17:04:
+  1920x1009, where the bot ran as usual). The Windows backend now measures the bars of a
+  frameless window on a capture of the screen, the game in front, and takes them out of the
+  client rect (platform/letterbox.py; said in the status line and the Environment). Left: the
+  bars are not found while the bot's activity overlay sits over the top one (Windows before 10
+  2004, no capture exclusion), nor while a window covers part of a bar when they are first read
+  (read again 10 s later); a dark screen of the game with black bands at both ends and its first
+  lines inside them half lit at least would be read as bars while it shows, and up to 10 s after
+  (none seen). macOS keeps its own measure (platform/mac/window.py).
+
 - Activity overlay not visible on Windows (owner, 2026-09-07): the log says "overlay ready
   (capture-safe: True)" and the panel hides for clicks under it, so it exists but the owner
   never sees it over the game; to check on the Windows machine (topmost / click-through

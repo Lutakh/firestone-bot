@@ -8,7 +8,7 @@ Progress of the Python port against the AHK bot. See docs/PYTHON_REWORK_PLAN.md 
 |---|---|---|
 | 4.0 Environment setup | done (2026-09-03) | Python 3.12.10 venv, deps installed, capture self-test OK. See MEASUREMENTS.md |
 | 4.1 Reference frame | done (2026-09-03) | REF=(0,31,1920,1009); Win11 client is at y=23, handled by the viewport. Confirmed by the map troop probe |
-| 4.2 Scaling behaviour | done (2026-09-03) | Unity canvas 1920x1080, scale=min(w/1920,h/1080), edge anchors, no letterbox. Anchored viewport implemented. Wheel test still to do |
+| 4.2 Scaling behaviour | done (2026-09-03) | Unity canvas 1920x1080, scale=min(w/1920,h/1080), edge anchors, no letterbox (but a fullscreen game can draw a smaller picture between black bars: taken out of the client on Windows since 2026-12-16, platform/letterbox.py, report 89H9TQ). Anchored viewport implemented. Wheel test still to do |
 | 4.3 Platform + vision layers | done (2026-09-03) | dpi/window/capture/input/process, atlas/viewport/probes, 23 unit tests, live smoke test OK |
 | 4.4 Feature modules | in progress | see table below |
 | 4.5 Settings, GUI, runner | done (2026-09-03) | dry run of a full cycle OK (434 actions); 3 unattended live cycles OK on the test account (31 min, 2194 actions, 600 clicks, no error, game back on the main screen). AHK-vs-Python side-by-side comparison not done |

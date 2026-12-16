@@ -92,6 +92,11 @@ def window_fields(win) -> dict[str, str]:
         out["scale"] = f"{vp.rel_scale:.3f} (canvas {vp.scale:.3f}), aspect " + (
             "OK" if aspect_ok else "differs from reference: anchors in use"
         )
+    bars = getattr(win, "bars", (0, 0, 0, 0))
+    if any(bars):  # removed from the client above (platform/letterbox.py)
+        from firestone_bot.platform.letterbox import describe
+
+        out["letterbox"] = f"black bars {describe(bars)}, out of the client"
     return out
 
 

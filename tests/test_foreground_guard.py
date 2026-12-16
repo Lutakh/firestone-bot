@@ -218,6 +218,19 @@ def test_a_minimised_game_is_restored_and_its_rect_read_again():
     assert g.refreshes == 2 and 500 in g.slept and g.window.client.w == 1920
 
 
+def test_a_frameless_game_brought_forward_is_read_again_for_its_bars():
+    # a fullscreen game's black bars are measured with the game in front only
+    # (platform/letterbox.py, report 89H9TQ): the rect read before it came is read again
+    whole = Rect(0, 0, 1920, 1080)
+    full = WindowInfo(0x1A2B, "Firestone", GAME_PID, "Firestone.exe", whole, whole, False, True)
+    api, g = FakeApi(grants=[True]), FakeGame(windows=[full])
+    ForegroundGuard(api).check(g)
+    assert g.refreshes == 2 and 500 not in g.slept  # not a minimised one: no wait
+    api, g = FakeApi(grants=[True]), FakeGame(windows=[_win()])  # with a frame: once
+    ForegroundGuard(api).check(g)
+    assert g.refreshes == 1
+
+
 def test_the_relaunched_game_is_found_by_its_new_handle():
     api = FakeApi(grants=[True])
     g = FakeGame(windows=[_win(handle=0x9999)])

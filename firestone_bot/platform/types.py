@@ -38,6 +38,9 @@ class WindowInfo:
     client: Rect  # client area in physical screen coordinates (w == 0 when minimised)
     maximized: bool
     fullscreen: bool
+    # black bars (top, bottom, left, right) around the game's picture, already removed from
+    # `client` (Windows: platform/letterbox.py; the macOS backend removes its own unnoted)
+    bars: tuple[int, int, int, int] = (0, 0, 0, 0)
 
 
 PROCESS_NAMES = ("Firestone.exe", "Firestone.x86_64", "Firestone")

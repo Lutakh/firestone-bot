@@ -167,12 +167,17 @@ class ForegroundGuard:
             win = g.refresh_window()  # the handle changes when the game is relaunched
         except GameWindowNotFound:
             return GONE
+        brought = False
         if not self.api.is_foreground(win):
             self.api.activate(win)
             if not self.api.is_foreground(win):
                 return BACK
-        if win.client.w == 0:  # it was minimised: its client rect comes back with it
-            g.sleep(500)
+            brought = True
+        if win.client.w == 0 or (brought and win.outer == win.client):
+            # minimised: its client rect comes back with it; frameless, no bars taken out:
+            # they are measured with the game in front only (platform/letterbox.py)
+            if win.client.w == 0:
+                g.sleep(500)
             try:
                 g.refresh_window()
             except GameWindowNotFound:

@@ -30,6 +30,7 @@ import numpy as np
 
 from firestone_bot.platform import capture
 from firestone_bot.platform import input as inp
+from firestone_bot.platform.letterbox import NO_BARS, describe
 from firestone_bot.platform.window import (
     GameWindowNotFound,
     Rect,
@@ -176,6 +177,7 @@ class Game:
         self.time_scale = time_scale  # < 1 speeds up sleeps for dry runs only
         self.window: WindowInfo | None = None
         self.vp: Viewport | None = None
+        self._bars_said = NO_BARS  # the black bars last said (refresh_window)
         self.actions: list[str] = []  # dry-run / debug trace
         self.vars: dict[str, int] = {}  # AHK globals shared between feature functions
         self.heartbeat_cb: Callable[[str, bool, bool], None] | None = None
@@ -207,7 +209,24 @@ class Game:
     def refresh_window(self) -> WindowInfo:
         self.window = find_game_window()
         self.vp = Viewport(self.window.client)
+        self._note_bars(self.window)
         return self.window
+
+    def _note_bars(self, win: WindowInfo) -> None:
+        """A status line when the black bars around the game's picture change: a fullscreen
+        game drawn at another resolution than the screen's (platform/letterbox.py); the
+        client rect is the picture already."""
+        bars = getattr(win, "bars", NO_BARS)
+        if not win.client.w or bars == self._bars_said:
+            return  # minimised (no bars read), or nothing new
+        self._bars_said = bars
+        if any(bars):
+            self.status(
+                f"Window: black bars around the game's picture ({describe(bars)}): the bot "
+                f"works inside the picture, {win.client.w}x{win.client.h}"
+            )
+        else:
+            self.status("Window: no black bars around the game's picture any more")
 
     def focus(self) -> None:
         """ControlFocus / WinActivate on the game. Re-reads the client rect every time.
@@ -220,10 +239,15 @@ class Game:
             log.warning("focus: game window not found")
             return
         if not self.dry_run:
-            if activate(win) is False and self.front_guard is None:
+            front = activate(win)
+            if front is False and self.front_guard is None:
                 log.warning("focus: the game window could not be brought to the foreground")
             if win.client.w == 0:  # was minimised: read the restored client rect
                 self.sleep(500)
+                self.refresh_window()
+            elif front and win.outer == win.client:
+                # frameless, no bars taken out: they are measured with the game in front
+                # only (Windows, platform/letterbox.py), so read again now that it is
                 self.refresh_window()
 
     def _front(self) -> bool:

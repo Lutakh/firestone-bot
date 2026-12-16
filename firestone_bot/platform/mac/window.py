@@ -13,10 +13,11 @@ the Windows backend; activate() restores them (Accessibility) and brings the app
 
 Letterbox: the macOS build keeps the canvas at 16:9 and pads the rest of the window with
 black bars (measured 2026-09-05: fullscreen Space 1512x949 pt -> 98 px bars top and bottom at
-2x). The Windows build has no bars (docs/MEASUREMENTS.md 4.2). The bars are measured on a
-capture of the game window itself (CGWindowListCreateImage, so other windows in front do
-not matter) and removed from the client rect, so the atlas maps onto the canvas; the result
-is cached per window geometry (letterbox()).
+2x). The Windows build has none when its picture fills its screen (docs/MEASUREMENTS.md 4.2;
+a fullscreen game drawn at another resolution has some: platform/letterbox.py). The bars are
+measured on a capture of the game window itself (CGWindowListCreateImage, so other windows in
+front do not matter) and removed from the client rect, so the atlas maps onto the canvas; the
+result is cached per window geometry (letterbox()).
 
 All pyobjc imports are lazy: importing this module must work headless (tests, CI).
 """
