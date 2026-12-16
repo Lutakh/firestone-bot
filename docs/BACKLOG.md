@@ -211,11 +211,16 @@
   fixed the same day): with the switch off the collect pass was skipped, but the start click
   landed on the finished slot's green button, which collected it (the AHK collected before
   starting, always); the slot was restarted at the next visit. The start click is now skipped
-  when the switch is off and the slot reads complete: no idle marker, the green button. An idle
-  slot's Start button is green too (the owner's captures), so the yellow marker alone tells them
-  apart, as in the collect pass: an idle slot whose marker missed would be left unstarted while
-  the switch is off (the status line says complete; one capture per slot and session). No such
-  miss in the owner's logs (1064 idle slots read by the marker, 2026-12-09 to 2026-12-16).
+  when the switch is off and the slot reads complete: its green button read, its idle marker
+  read nowhere. An idle slot's Start button is green too (the owner's captures), so the yellow
+  marker alone tells them apart, as in the collect pass. The thirds rule anchors the slots'
+  entries apart (Dialog content anchors): at 16:9 an idle Strange Dust or Exotic Coins slot's
+  marker was read 63 px off while its wide green button still read, and the slot was left
+  unstarted (review of the fix); the marker is now read at each anchor the panel may have. A
+  marker missed everywhere would still leave an idle slot unstarted while the switch is off (the
+  status line says complete; one capture per slot and session); a complete slot showing the
+  marker's yellow at one of the four places would be collected by the start click, as before the
+  fix.
 
 - A fullscreen game picture between black bars (report 89H9TQ, fixed 2026-12-16): that player's
   game, in fullscreen on a 1920x1080 screen, drew a 1920x1010 picture between two black bars
@@ -363,13 +368,22 @@
   groups may hide the same error on non-reference aspects; only the 1920x1009 reference and
   16:9 clients have been checked. The events bell with a bell actually present is unverified
   on the Mac (probe moved off the gift's own red).
-- Dialog content anchors (2026-09-09): centred dialogs' buttons that sit in the left or
-  right third of the reference take an edge anchor from the thirds rule and land 64 px off
-  on a 16:9 client (the mailbox delete button clicked beside on the Mac; fixed with
-  `ANCHOR_CENTER` on the mail entries). Every atlas point inside a centred dialog with
-  x < 640 or x > 1280 and no explicit anchor has the same latent error: audit them (the
-  events list, event page, battle pass, character page, chest dialog, alchemist, guardian,
-  tavern, arena, engineer, research popup were given centre anchors as they were hit).
+- Dialog content anchors (2026-09-09): centred dialogs' buttons that sit in the left or right
+  third of the reference take an edge anchor from the thirds rule and land 64 px off on a 16:9
+  client (the mailbox delete button clicked beside on the Mac; fixed with `ANCHOR_CENTER` on the
+  mail entries). Every atlas point inside a centred dialog with x < 640 or x > 1280 and no
+  explicit anchor has the same latent error: audit them (the events list, event page, battle
+  pass, character page, chest dialog, alchemist, guardian, tavern, arena, engineer, research
+  popup were given centre anchors as they were hit). The alchemist's slots (2026-12-16): Dragon
+  Blood's entries take the centre anchor, Strange Dust's and Exotic Coins' the right one, the
+  markers the centre row and the buttons and start points the bottom one. The panel is likely
+  centred: the 1280x720 run of 2026-09-03 logged a coin experiment collected, which fits an idle
+  Exotic Coins slot read as complete (its marker missed, its green button read, and the collect
+  click started it). Then at 16:9 Strange Dust's and Exotic Coins' reads and clicks are 63 px
+  off (their wide buttons still take the clicks), and on clients taller than 1920:1009 every
+  slot's start point is below its button (56 px at 1600x1000, 213 px at 1280x1024): no start
+  would take there. To measure on a capture of the alchemist at 1280x720 and one at 1600x1000
+  before giving ALCHEMY_SLOTS the panel's anchor.
 - Events bell (2026-09-09): the gift's own red moves between x 595 and 608 and a one-pixel
   probe kept passing for the bell; the rect now sits above the gift and the classic layout
   counts red pixels (`bells.bell_in`, threshold scaled with the client). Still unverified

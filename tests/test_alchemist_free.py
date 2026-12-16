@@ -6,9 +6,11 @@ import pytest
 
 from firestone_bot.features import alchemist
 from firestone_bot.features.alchemist import FREE, OTHER, PAID, button_look, free_to_complete
+from firestone_bot.platform.types import Rect
 from firestone_bot.settings import Settings
 from firestone_bot.vision import atlas
-from firestone_bot.vision.probes import color_rgb
+from firestone_bot.vision.probes import color_rgb, pixel_search_in
+from firestone_bot.vision.viewport import Viewport
 
 GEM = (0x9D, 0x00, 0x9F)  # measured gem purple 0x9F009D (BGR)
 
@@ -145,6 +147,21 @@ def test_collect_off_leaves_a_complete_experiment_in_its_slot():
     assert g.captures == ["alchemy-complete-dragon.png"]
 
 
+def test_collect_off_keeps_one_complete_capture_per_slot():
+    """One capture per slot and session, under its own key: a second slot's is kept, and a
+    running slot's capture made earlier in the session does not stand for it."""
+    g = FakeGame([_button(False)], collect=False, in_progress=True)
+    alchemist._start(g, SLOT, collect=False)  # a running button not recognised: its capture
+    g.in_progress, g.done = False, True  # the experiment has completed since
+    for slot in (SLOT, atlas.ALCHEMY_SLOTS[1], SLOT):
+        alchemist._start(g, slot, collect=False)
+    assert g.captures == [
+        "alchemy-running-dragon.png",
+        "alchemy-complete-dragon.png",
+        "alchemy-complete-strange.png",
+    ]
+
+
 def test_collect_off_starts_an_idle_slot_whose_start_button_is_green():
     """An idle slot's Start button is green, as a complete slot's Collect button (the
     owner's captures, 2026-12-16): its yellow marker tells it apart."""
@@ -173,9 +190,12 @@ PROBES = {getattr(s, k).name: (s, k) for s in atlas.ALCHEMY_SLOTS for k in KINDS
 
 class Lab(FakeGame):
     """The alchemist's three slots, each idle, complete, free or paid (running, its speed-up
-    costs gems), read as the probes and the button read them on the owner's captures; a
-    click on a slot's button collects a complete or free experiment (the slot is then idle)
-    and starts an idle one."""
+    costs gems; "paid-unread": its brown timer pixel missed, as on 2026-09-13). An idle slot
+    (its marker and its green Start) and a free one (its orange button) read as on the
+    owner's captures; a complete one (its green Collect) and a paid one (the free one's orange
+    button, which the AHK's free probe took, with the gem) are modelled. A click on a slot's
+    button collects a complete or free experiment (the slot is then idle) and starts an idle
+    one; a click on a paid one fails the test."""
 
     def __init__(self, states, collect):
         super().__init__([_button(False)], collect=collect)
@@ -195,19 +215,21 @@ class Lab(FakeGame):
         return {
             "not_running": state == "idle",
             "complete": state in ("idle", "complete"),  # an idle Start button is green too
-            "free": state == "free",
+            "free": state in ("free", "paid", "paid-unread"),  # the orange button
             "in_progress": state == "paid",
         }[kind]
 
     def region_image(self, rect):
         state = next(self.states[s.name] for s in atlas.ALCHEMY_SLOTS if s.button == rect)
-        return _button(True, GEM) if state == "paid" else _button(state == "free")
+        if state.startswith("paid"):
+            return _button(True, GEM)
+        return _button(state == "free")
 
     def click(self):
         super().click()
         slot = next(s for s in atlas.ALCHEMY_SLOTS if self.pointer in (s.collect, s.start))
         state = self.states[slot.name]
-        assert state != "paid", f"a click on {slot.name}'s paid speed-up"
+        assert not state.startswith("paid"), f"a click on {slot.name}'s paid speed-up"
         self.states[slot.name] = "paid" if state == "idle" else "idle"
         self.done_at.append((slot.name, "started" if state == "idle" else "collected"))
 
@@ -224,11 +246,16 @@ def _visit(monkeypatch, states, collect):
 SLOTS = {"Dragon Blood": "complete", "Strange Dust": "free", "Exotic Coins": "idle"}
 
 
-def test_a_visit_with_collect_off_leaves_every_finished_experiment(monkeypatch):
-    lab = _visit(monkeypatch, SLOTS, collect=False)
-    assert lab.done_at == [("Exotic Coins", "started")]
-    assert lab.states == {**SLOTS, "Exotic Coins": "paid"}
-    assert lab.captures == ["alchemy-complete-dragon.png"]
+@pytest.mark.parametrize("done", [slot.name for slot in atlas.ALCHEMY_SLOTS])
+def test_a_visit_with_collect_off_leaves_every_finished_experiment(monkeypatch, done):
+    """The switch off: a complete experiment is left in its slot, a free one too, and only
+    the idle slot is started, the complete one on each of the three slots."""
+    free, idle = (slot.name for slot in atlas.ALCHEMY_SLOTS if slot.name != done)
+    states = {done: "complete", free: "free", idle: "idle"}
+    lab = _visit(monkeypatch, states, collect=False)
+    assert lab.done_at == [(idle, "started")]
+    assert lab.states == {**states, idle: "paid"}
+    assert lab.captures == [f"alchemy-complete-{done.split()[0].lower()}.png"]
 
 
 def test_a_visit_with_collect_on_collects_then_starts_every_slot(monkeypatch):
@@ -241,3 +268,113 @@ def test_a_visit_with_collect_on_collects_then_starts_every_slot(monkeypatch):
         ("Exotic Coins", "started"),
     ]
     assert set(lab.states.values()) == {"paid"}
+
+
+@pytest.mark.parametrize("paid", ["paid", "paid-unread"])
+def test_a_visit_with_collect_on_never_clicks_a_paid_speed_up(monkeypatch, paid):
+    """A running experiment whose speed-up costs gems is passed by the collect pass, the free
+    pass and the start, its brown timer read or not; the others are collected, then started."""
+    states = {"Dragon Blood": paid, "Strange Dust": "complete", "Exotic Coins": "free"}
+    lab = _visit(monkeypatch, states, collect=True)
+    assert lab.done_at == [
+        ("Strange Dust", "collected"),  # the collect pass
+        ("Exotic Coins", "collected"),  # the free pass
+        ("Strange Dust", "started"),
+        ("Exotic Coins", "started"),
+    ]
+    assert lab.states["Dragon Blood"] == paid
+
+
+# -- the panel's anchor (review of the switch's fix, 2026-12-16) -------------------------------
+# Measured on the owner's capture of 2026-12-16 (1920x1009, logical px): the part of an idle
+# slot's '?' marker inside its probe (13 x 10 px), its green button's body (216 x 49 px), the
+# slots 347 px apart (Dragon Blood's drawn one slot left of Strange Dust's).
+DOT = {
+    "Dragon Blood": (932, 515, 944, 524),
+    "Strange Dust": (1279, 515, 1291, 524),
+    "Exotic Coins": (1626, 517, 1639, 524),
+}
+BODY = {
+    "Dragon Blood": (834, 739, 1049, 787),
+    "Strange Dust": (1181, 739, 1396, 787),
+    "Exotic Coins": (1528, 739, 1743, 787),
+}
+YELLOW, GREEN = (0x00, 0xC7, 0xFF), (0x08, 0xA0, 0x0A)  # BGR of 0xFFC700 and GREEN_BUTTON
+PANELS = {
+    "centred": atlas.ANCHOR_CENTER,
+    "right": (atlas.RIGHT, atlas.CENTER),
+    "bottom": (atlas.CENTER, atlas.BOTTOM),
+    "bottom-right": (atlas.RIGHT, atlas.BOTTOM),
+}
+SHAPES = [
+    (1920, 1009),
+    (1920, 1080),
+    (1280, 720),
+    (2560, 1440),
+    (1366, 697),
+    (1920, 1032),
+    (2560, 1302),
+    (1920, 1050),
+    (1600, 1000),
+    (1920, 1100),  # a little taller than 16:9: a read in the bottom row misses the dot
+]
+
+
+def _panel(w: int, h: int, anchor, state: str):
+    """A w x h client showing the three slots, the whole panel at `anchor`: each slot's green
+    button, and its marker's dot when `state` is "idle" (a "complete" slot shows no dot)."""
+    vp = Viewport(Rect(0, 0, w, h))
+    img = np.zeros((h, w, 3), dtype=np.uint8)
+    img[:, :] = (200, 93, 102)  # the panel's blue
+    for name, body in BODY.items():
+        boxes = [(body, GREEN)] + ([(DOT[name], YELLOW)] if state == "idle" else [])
+        for (x1, y1, x2, y2), bgr in boxes:
+            sx1, sy1 = vp.to_screen_f(x1, y1, anchor)
+            sx2, sy2 = vp.to_screen_f(x2 + 1, y2 + 1, anchor)
+            img[round(sy1) : round(sy2), round(sx1) : round(sx2)] = bgr
+    return img, vp
+
+
+class Screen(FakeGame):
+    """_start's reads made on a drawn client as Game makes them: probes by Viewport and
+    pixel_search_in, the button by its corners' own anchors."""
+
+    def __init__(self, img, vp):
+        super().__init__([img], collect=False)
+        self.img, self.vp = img, vp
+
+    def region_image(self, rect):
+        x1, y1 = self.vp.to_screen(rect[0], rect[1])
+        x2, y2 = self.vp.to_screen(rect[2], rect[3])
+        return self.img[y1:y2, x1:x2].copy()
+
+    def found(self, probe):
+        rect = self.vp.probe_rect_screen(probe)
+        var = probe.variation + self.vp.variation_boost()
+        client = Rect(0, 0, self.vp.client.w, self.vp.client.h)
+        return pixel_search_in(self.img, client, rect, probe.color, var) is not None
+
+
+@pytest.mark.parametrize("panel", PANELS)
+@pytest.mark.parametrize("w, h", SHAPES, ids=[f"{w}x{h}" for w, h in SHAPES])
+def test_an_idle_slot_is_started_with_collect_off_wherever_the_panel_is_anchored(w, h, panel):
+    """The thirds rule anchors the slots' entries apart; read at its own anchor, the marker of
+    an idle slot missed off the 1920:1009 shape while its wide green button still read, and the
+    switch off left the slot unstarted (Strange Dust and Exotic Coins at 16:9 with the panel
+    centred). It is read at each anchor the panel may have."""
+    img, vp = _panel(w, h, PANELS[panel], "idle")
+    for slot in atlas.ALCHEMY_SLOTS:
+        g = Screen(img, vp)
+        alchemist._start(g, slot, collect=False)
+        assert g.clicks == [slot.start], (slot.name, g.lines[-1])
+
+
+@pytest.mark.parametrize("w, h", SHAPES[:5], ids=[f"{w}x{h}" for w, h in SHAPES[:5]])
+def test_a_complete_slot_is_left_with_collect_off_on_a_centred_panel(w, h):
+    """No marker at any anchor and the green button read: left as is, at the reference shape
+    and at 16:9, where the green button's default read still lands on it."""
+    img, vp = _panel(w, h, atlas.ANCHOR_CENTER, "complete")
+    for slot in atlas.ALCHEMY_SLOTS:
+        g = Screen(img, vp)
+        alchemist._start(g, slot, collect=False)
+        assert g.clicks == [] and "left as is" in g.lines[-1], slot.name

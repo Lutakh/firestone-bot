@@ -13,10 +13,14 @@ complete or free experiment is left in its slot. The start point is on a complet
 green Collect button, so no start click is made there either: until 2026-12-16 that click
 collected what the switch had left (audit of the [Actions] switches). An idle slot's Start
 button is green too (the owner's captures): the idle slot's yellow marker tells them apart,
-as in the collect pass.
+as in the collect pass. The marker is read at each anchor the slots' panel may have
+(MARKER_ANCHORS): read at its own, it missed an idle slot off the 1920:1009 shape while the
+slot's green button still read (review of the switch's fix, 2026-12-16).
 """
 
 from __future__ import annotations
+
+import dataclasses
 
 import numpy as np
 
@@ -27,6 +31,20 @@ from firestone_bot.vision.probes import match_mask
 
 FREE, PAID, OTHER = "free", "paid", "other"
 CONFIRM_MS = 150  # a second read of a free button: a gem drawn late never passes for free
+
+# Where the idle marker is read. The slots sit in one panel, but the thirds rule anchors its
+# entries apart: Dragon Blood's to the centre and Strange Dust's and Exotic Coins' to the
+# right, the markers to the centre row and the buttons to the bottom one. Off the 1920:1009
+# shape those places part (63 logical px across at 16:9, 56 px down at 1600x1000), and a
+# marker read at the wrong one misses while the slot's wide green button still reads: an idle
+# slot would pass for a complete one (review of the switch's fix, 2026-12-16). So the marker
+# is read at each anchor the panel may have; at the 1920:1009 shape they are all one place.
+MARKER_ANCHORS = (
+    (atlas.CENTER, atlas.CENTER),
+    (atlas.RIGHT, atlas.CENTER),
+    (atlas.CENTER, atlas.BOTTOM),
+    (atlas.RIGHT, atlas.BOTTOM),
+)
 
 
 def button_shares(img: np.ndarray) -> tuple[float, float]:
@@ -67,10 +85,16 @@ def _key(slot: atlas.AlchemySlot) -> str:
     return slot.name.split()[0].lower()
 
 
+def _idle(g: Game, slot: atlas.AlchemySlot) -> bool:
+    """The idle slot's yellow marker, read at each anchor the panel may have."""
+    p = slot.not_running
+    return any(g.found(dataclasses.replace(p, anchor=a)) for a in MARKER_ANCHORS)
+
+
 def _complete(g: Game, slot: atlas.AlchemySlot) -> bool:
     """A finished experiment waiting in its slot: the green button without the idle slot's
     yellow marker (an idle slot's Start button is green too)."""
-    return not g.found(slot.not_running) and g.found(slot.complete)
+    return not _idle(g, slot) and g.found(slot.complete)
 
 
 def _complete_free(g: Game, slot: atlas.AlchemySlot) -> None:
