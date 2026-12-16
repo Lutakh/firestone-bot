@@ -207,12 +207,15 @@
   or more after its Start gets a tap on its X once it has gone (on the map at about (1498, 203);
   before this change too).
 
-- AlchCollect=0 still collects a finished experiment (audit of the [Actions] switches,
-  2026-12-16): with the switch off the collect pass is skipped, but the start click lands on the
-  finished slot's green button, which collects it (the AHK collected before starting, always);
-  the slot is restarted at the next visit. Nothing is lost, but the switch does not gate that
-  action. Fix prepared, not applied: skip the start click when the switch is off and the slot
-  reads finished (not_running misses, complete hits).
+- AlchCollect=0 collected a finished experiment (audit of the [Actions] switches, 2026-12-16;
+  fixed the same day): with the switch off the collect pass was skipped, but the start click
+  landed on the finished slot's green button, which collected it (the AHK collected before
+  starting, always); the slot was restarted at the next visit. The start click is now skipped
+  when the switch is off and the slot reads complete: no idle marker, the green button. An idle
+  slot's Start button is green too (the owner's captures), so the yellow marker alone tells them
+  apart, as in the collect pass: an idle slot whose marker missed would be left unstarted while
+  the switch is off (the status line says complete; one capture per slot and session). No such
+  miss in the owner's logs (1064 idle slots read by the marker, 2026-12-09 to 2026-12-16).
 
 - A fullscreen game picture between black bars (report 89H9TQ, fixed 2026-12-16): that player's
   game, in fullscreen on a 1920x1080 screen, drew a 1920x1010 picture between two black bars

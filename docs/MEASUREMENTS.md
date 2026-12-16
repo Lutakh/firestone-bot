@@ -1183,3 +1183,18 @@ Shadow missions came with game 8.2.2 (2024-11-12): 2 squads, about 7 h. Client p
   a window without bars taken out (the docs said every one). Tests: the mask's three channels
   (any one of them dropped passed the suite: the test pictures are lit in all three), the side
   bars' middle rows in gone(), the focus warning.
+
+## 2026-12-16 — the alchemist's slots with "Collect finished experiments" off (the owner's captures and logs)
+
+- On the owner's two alchemist captures (Windows, Epic, 1920x1009, 2026-12-15 and 2026-12-16)
+  the idle Strange Dust and Exotic Coins slots read both their idle marker (yellow 0xFFC700) and
+  their complete probe (GREEN_BUTTON): an idle slot's Start button is green, as a complete
+  slot's Collect button ((11, 161, 8) at the Exotic Coins start point). The free Dragon Blood
+  slot reads neither. Only the marker tells an idle slot from a complete one: the collect pass
+  reads it first, and so does the start's skip with the switch off (AlchCollect=0).
+- The owner's logs from 2026-12-09 to 2026-12-16 (the switch on, Dragon Blood only): 1064 idle
+  slots read by the marker, 91 free experiments completed, 2 complete ones collected, and 1157
+  starts, their sum. Each start followed one of them, so no idle slot read as complete there:
+  its collect click would have started it, and the start after it would have read a running
+  experiment. No capture of a complete slot: the skip is tested on the bench
+  (tests/test_alchemist_free.py).

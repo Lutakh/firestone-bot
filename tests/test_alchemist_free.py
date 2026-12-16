@@ -28,9 +28,11 @@ def _button(orange: bool, gem=None, scale: float = 1.0):
 
 
 class FakeGame:
-    def __init__(self, reads, in_progress=False, collect=True):
+    def __init__(self, reads, in_progress=False, collect=True, idle=False, done=False):
         self.reads = list(reads)  # images returned by successive region_image calls
-        self.in_progress = in_progress
+        self.in_progress = in_progress  # the brown timer pixel
+        self.idle = idle  # the idle slot's yellow marker
+        self.done = done  # the green button (a complete slot's Collect, an idle slot's Start)
         self.settings = Settings()
         self.settings.set("AlchCollect", "1" if collect else "0")
         self.vars = {}
@@ -52,7 +54,8 @@ class FakeGame:
         self.clicks.append(self.pointer)
 
     def found(self, probe):
-        return self.in_progress if probe.name.endswith("_running") else False
+        kind = probe.name.rsplit("_", 1)[-1]
+        return {"running": self.in_progress, "idle": self.idle, "done": self.done}.get(kind, False)
 
     def toast(self, title, text, seconds):
         self.lines.append(text)
@@ -128,3 +131,113 @@ def test_idle_slot_is_started():
     g = FakeGame([_button(False)], in_progress=False)
     alchemist._start(g, SLOT, collect=True)
     assert g.clicks == [SLOT.start]
+
+
+def test_collect_off_leaves_a_complete_experiment_in_its_slot():
+    """With the switch off no start click is made on a complete slot: its start point is on
+    the green Collect button, so the click collected what the switch left (audit of the
+    [Actions] switches, 2026-12-16). One capture per slot and session."""
+    g = FakeGame([_button(False)], collect=False, done=True)
+    alchemist._start(g, SLOT, collect=False)
+    alchemist._start(g, SLOT, collect=False)
+    assert g.clicks == []
+    assert "complete, left as is" in g.lines[-1]
+    assert g.captures == ["alchemy-complete-dragon.png"]
+
+
+def test_collect_off_starts_an_idle_slot_whose_start_button_is_green():
+    """An idle slot's Start button is green, as a complete slot's Collect button (the
+    owner's captures, 2026-12-16): its yellow marker tells it apart."""
+    g = FakeGame([_button(False)], collect=False, idle=True, done=True)
+    alchemist._start(g, SLOT, collect=False)
+    assert g.clicks == [SLOT.start] and g.captures == []
+
+
+def test_collect_off_starts_a_slot_without_the_green_button():
+    g = FakeGame([_button(False)], collect=False)
+    alchemist._start(g, SLOT, collect=False)
+    assert g.clicks == [SLOT.start]
+
+
+def test_collect_on_starts_over_a_complete_slot_the_collect_pass_missed():
+    """With the switch on, the start click collects a complete experiment the collect pass
+    did not (the AHK's did the same): the slot starts at the next visit."""
+    g = FakeGame([_button(False)], done=True)
+    alchemist._start(g, SLOT, collect=True)
+    assert g.clicks == [SLOT.start] and g.captures == []
+
+
+KINDS = ("not_running", "complete", "free", "in_progress")
+PROBES = {getattr(s, k).name: (s, k) for s in atlas.ALCHEMY_SLOTS for k in KINDS}
+
+
+class Lab(FakeGame):
+    """The alchemist's three slots, each idle, complete, free or paid (running, its speed-up
+    costs gems), read as the probes and the button read them on the owner's captures; a
+    click on a slot's button collects a complete or free experiment (the slot is then idle)
+    and starts an idle one."""
+
+    def __init__(self, states, collect):
+        super().__init__([_button(False)], collect=collect)
+        self.states = dict(states)  # slot name -> "idle", "complete", "free" or "paid"
+        self.settings.set("Coin", "1")  # the three slots run
+        self.done_at = []  # (slot name, what a click did)
+
+    def focus(self):
+        pass
+
+    def require_screen(self, *a, **k):
+        pass
+
+    def found(self, probe):
+        slot, kind = PROBES[probe.name]
+        state = self.states[slot.name]
+        return {
+            "not_running": state == "idle",
+            "complete": state in ("idle", "complete"),  # an idle Start button is green too
+            "free": state == "free",
+            "in_progress": state == "paid",
+        }[kind]
+
+    def region_image(self, rect):
+        state = next(self.states[s.name] for s in atlas.ALCHEMY_SLOTS if s.button == rect)
+        return _button(True, GEM) if state == "paid" else _button(state == "free")
+
+    def click(self):
+        super().click()
+        slot = next(s for s in atlas.ALCHEMY_SLOTS if self.pointer in (s.collect, s.start))
+        state = self.states[slot.name]
+        assert state != "paid", f"a click on {slot.name}'s paid speed-up"
+        self.states[slot.name] = "paid" if state == "idle" else "idle"
+        self.done_at.append((slot.name, "started" if state == "idle" else "collected"))
+
+
+def _visit(monkeypatch, states, collect):
+    lab = Lab(states, collect)
+    closed = []
+    monkeypatch.setattr(alchemist, "big_close", closed.append)
+    alchemist.alchemist(lab)
+    assert closed == [lab]
+    return lab
+
+
+SLOTS = {"Dragon Blood": "complete", "Strange Dust": "free", "Exotic Coins": "idle"}
+
+
+def test_a_visit_with_collect_off_leaves_every_finished_experiment(monkeypatch):
+    lab = _visit(monkeypatch, SLOTS, collect=False)
+    assert lab.done_at == [("Exotic Coins", "started")]
+    assert lab.states == {**SLOTS, "Exotic Coins": "paid"}
+    assert lab.captures == ["alchemy-complete-dragon.png"]
+
+
+def test_a_visit_with_collect_on_collects_then_starts_every_slot(monkeypatch):
+    lab = _visit(monkeypatch, SLOTS, collect=True)
+    assert lab.done_at == [
+        ("Dragon Blood", "collected"),  # the collect pass
+        ("Strange Dust", "collected"),  # the free pass
+        ("Dragon Blood", "started"),
+        ("Strange Dust", "started"),
+        ("Exotic Coins", "started"),
+    ]
+    assert set(lab.states.values()) == {"paid"}

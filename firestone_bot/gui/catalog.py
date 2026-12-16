@@ -476,7 +476,9 @@ OPTIONS: dict[str, Option] = {
     ),
     "AlchCollect": Option(
         "Collect finished experiments",
-        "Collects completed and free-to-complete experiments before starting new ones.",
+        "Collects completed and free-to-complete experiments before starting new ones. When "
+        "off, they are left in their slots for you to collect, and new experiments start only "
+        "in empty slots.",
         "switch",
     ),
     "GuildExpedition": Option(

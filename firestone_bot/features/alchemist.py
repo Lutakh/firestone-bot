@@ -7,6 +7,13 @@ free and is completed. The AHK decided on a brown timer pixel instead ("more tha
 remaining"): when that pixel missed, the start click landed on the running experiment's
 button, a paid Speed up included (owner's log, 2026-09-13 16:55: a start click 17 min into
 an experiment, then 7 s spent closing what it opened).
+
+With "Collect finished experiments" off (AlchCollect, a switch the AHK did not have) a
+complete or free experiment is left in its slot. The start point is on a complete slot's
+green Collect button, so no start click is made there either: until 2026-12-16 that click
+collected what the switch had left (audit of the [Actions] switches). An idle slot's Start
+button is green too (the owner's captures): the idle slot's yellow marker tells them apart,
+as in the collect pass.
 """
 
 from __future__ import annotations
@@ -58,6 +65,12 @@ def free_to_complete(g: Game, slot: atlas.AlchemySlot) -> bool:
 
 def _key(slot: atlas.AlchemySlot) -> str:
     return slot.name.split()[0].lower()
+
+
+def _complete(g: Game, slot: atlas.AlchemySlot) -> bool:
+    """A finished experiment waiting in its slot: the green button without the idle slot's
+    yellow marker (an idle slot's Start button is green too)."""
+    return not g.found(slot.not_running) and g.found(slot.complete)
 
 
 def _complete_free(g: Game, slot: atlas.AlchemySlot) -> None:
@@ -121,7 +134,8 @@ def alchemist(g: Game) -> None:
 def _start(g: Game, slot: atlas.AlchemySlot, collect: bool) -> None:
     """Start the slot's experiment unless one is running. A running one is recognised by
     its Speed up button first (never clicked when it costs gems), by the brown timer pixel
-    of the AHK only when the button is not recognised."""
+    of the AHK only when the button is not recognised. With `collect` off a complete one is
+    left as well: the start click would collect it."""
     img = _read(g, slot)
     look = button_look(img)
     orange, gem = button_shares(img)
@@ -156,6 +170,18 @@ def _start(g: Game, slot: atlas.AlchemySlot, collect: bool) -> None:
     g.sleep(CONFIRM_MS)
     if button_look(_read(g, slot)) != OTHER:
         return  # a Speed up drawn a moment late: never a start click on it
+    if not collect and _complete(g, slot):
+        saved = f"alchemy_complete_saved_{_key(slot)}"
+        if not g.vars.get(saved):  # one capture per slot and session: it shows the slot
+            g.vars[saved] = 1
+            g.save_diagnostic(f"alchemy-complete-{_key(slot)}.png")
+        g.toast(
+            "Alchemy Status",
+            f"{slot.name} experiment is complete, left as is "
+            "('Collect finished experiments' is off)",
+            1.5,
+        )
+        return  # no start click: on a complete slot it collects the experiment
     g.move_to(slot.start)
     g.toast("Alchemy Status", f"Starting {slot.name} experiment", 1.5)
     g.click()
