@@ -225,18 +225,19 @@
   takes them out of the client rect (platform/letterbox.py; said in the status line and the
   Environment). A bar line is judged on its middle part, so an overlay in a corner (an FPS
   counter, a voice chat's widget) leaves the bars read; the Environment drops them once they are
-  gone; a relaunched window says that no bars are read on it yet until they are (reviews of the
-  fix, 2026-12-16). Left: the bars are not found while the bot's activity overlay sits over the
-  top one (Windows before 10 2004, no capture exclusion), nor while a window covers the middle
-  part of a bar when they are first read. A reading is kept until a read of the window made with
-  the game already in front 10 s or more later (the next focus() with the game in front, an
-  environment check; bringing the game back to the front reads again only a window without bars
-  taken out): a feature that runs longer without one, such as a research visit of 30 to 50 s in
-  that report, keeps it that long. A dark screen of the game with black bands at both ends and
-  its first lines inside them half lit at least would be read as bars while it shows, and until
-  such a read shows each bar's place half lit; a picture whose edge rows are black reads as
-  bigger bars until such a read (none seen). macOS keeps its own measure
-  (platform/mac/window.py).
+  gone; when bars were said for the old window, a relaunched frameless window that shows none
+  yet says once that none are read on it yet (one with a frame, that there are none any more),
+  and its bars are said once they are measured (reviews of the fix, 2026-12-16). Left: the bars
+  are not found while the bot's activity overlay sits over the top one (Windows before 10 2004,
+  no capture exclusion), nor while a window covers the middle part of a bar when they are first
+  read. A reading is kept until a read of the window made with the game already in front 10 s or
+  more later (the next focus() with the game in front, an environment check; bringing the game
+  back to the front reads again only a window without bars taken out): a feature that runs
+  longer without one, such as a research visit of 30 to 50 s in that report, keeps it that long.
+  A dark screen of the game with black bands at both ends and its first lines inside them half
+  lit at least would be read as bars while it shows, and until such a read shows each bar's
+  place half lit; a picture whose edge rows are black reads as bigger bars until such a read
+  (none seen). macOS keeps its own measure (platform/mac/window.py).
 
 - Activity overlay not visible on Windows (owner, 2026-09-07): the log says "overlay ready
   (capture-safe: True)" and the panel hides for clicks under it, so it exists but the owner

@@ -1131,6 +1131,11 @@ Shadow missions came with game 8.2.2 (2024-11-12): 2 squads, about 7 h. Client p
   the second, the X unread under the pointer. Left: a tap the game takes between LATE_MS and
   LATE_MS plus the second tap's hover late (3 to 4 s in safe timing, 3 to 3.15 s in fast) gets
   the second tap on the main screen's gear.
+- Fourth review (2026-12-16, of the third's fixes, with the bars; each finding verified): tests
+  only, and a BACKLOG condition. The park's wait (a hover's light fades: the bench's X unread
+  0.2 s after the pointer left it), the park after each tap (both lost), the top and the bottom
+  bar each judged alone in gone(), the calm click's time kept only when the click is sent (and
+  in a dry run, as click()'s).
 
 ## 2026-12-16 — a fullscreen game picture between black bars (report 89H9TQ, a player's captures)
 

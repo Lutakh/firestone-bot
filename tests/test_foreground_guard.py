@@ -421,7 +421,7 @@ def test_a_click_decided_before_the_game_came_back_to_the_front_is_held(live_gam
     g, sent = live_game
     g.front_guard = BroughtBack()
     assert g.click_screen_if_calm(6, 6) is False
-    assert sent == []
+    assert sent == [] and g.clicked_at is None
 
 
 def test_a_calm_click_refused_by_the_guard_sends_nothing(live_game):
@@ -429,7 +429,7 @@ def test_a_calm_click_refused_by_the_guard_sends_nothing(live_game):
     g.front_guard = RecordingGuard(refuse=True)
     with pytest.raises(GameNotInFront):
         g.click_screen_if_calm(6, 6)
-    assert sent == []
+    assert sent == [] and g.clicked_at is None
 
 
 def test_a_calm_click_in_a_dry_run_sends_nothing(live_game):
@@ -439,6 +439,7 @@ def test_a_calm_click_in_a_dry_run_sends_nothing(live_game):
     g.input_pending = lambda: True
     assert g.click_screen_if_calm(6, 6) is True
     assert sent == [] and guard.calls == 0
+    assert g.clicked_at is not None  # as click()'s in a dry run
 
 
 def test_a_held_tap_sends_no_click(live_game):

@@ -255,16 +255,21 @@ def test_bars_kept_stay_through_a_dark_screen_and_a_window_over_one():
         assert grab.calls == 1 and clock.paused == []  # no change: not read twice
 
 
-def test_overlays_in_the_corners_of_a_dark_screen_leave_the_bars_kept():
+@pytest.mark.parametrize("judged", ["both", "top", "bottom"])
+def test_overlays_in_the_corners_of_a_dark_screen_leave_the_bars_kept(judged):
     """A dark screen (no reading) with overlays in the corners over both bars, on more than
     half of their lines but mostly outside their middle parts: the bars are kept, gone()
-    judging the middle part as measure() does (review of the letterbox fix, 2026-12-16)."""
+    judging the middle part as measure() does (review of the letterbox fix, 2026-12-16). With
+    the other bar lit across (a window over it), each decides alone (third review)."""
     box, clock, win = Letterbox(), Clock(), frameless()
     fit(box, win, Grabs(BARRED), clock)
     dark = np.zeros_like(BARRED)
-    for rows in (slice(0, 35), slice(1045, 1080)):
+    top, bottom = slice(0, 35), slice(1045, 1080)
+    for rows in (top, bottom):
         dark[rows, :576, :3] = 230
         dark[rows, 1344:, :3] = 230
+    if judged != "both":
+        dark[bottom if judged == "top" else top, :, :3] = 230
     assert measure(dark) == NO_BARS and not gone(dark, BARS)
     clock.t += lb.TTL
     grab = Grabs(dark)

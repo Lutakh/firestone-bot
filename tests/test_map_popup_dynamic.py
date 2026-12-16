@@ -633,16 +633,43 @@ class HoverX(LostClose):
     white, the bench's stand-in for an X neither reader reads); the first `lost` taps on it
     taken by nothing."""
 
+    def lit(self) -> bool:
+        """Whether the X is drawn lit now: the pointer on it."""
+        return self.map_x.contains(*self.pointer)
+
     def client_image(self, popup):
         img = super().client_image(popup)
-        b = self.map_x
-        if self.on_main or popup is not None or not b.contains(*self.pointer):
+        if self.on_main or popup is not None or not self.lit():
             return img
-        c = self.client
+        b, c = self.map_x, self.client
         x1, y1 = max(0, int(b.x1) - c.x), max(0, int(b.y1) - c.y)
         img = img.copy()
         img[y1 : int(b.y2 + 1) - c.y, x1 : int(b.x2 + 1) - c.x] = 255
         return img
+
+
+class FadeX(HoverX):
+    """HoverX whose X stays lit `fade` s after the pointer leaves it: a hover's light fades,
+    it does not go at once."""
+
+    def __init__(self, *a, fade: float = 0.2, **k):
+        self.left: float | None = None  # when the pointer last left the X (virtual time)
+        super().__init__(*a, **k)
+        self.fade = fade
+
+    @property
+    def pointer(self) -> tuple[int, int]:
+        return self._at
+
+    @pointer.setter
+    def pointer(self, p: tuple[int, int]) -> None:
+        at = getattr(self, "_at", None)
+        if at is not None and self.map_x.contains(*at) and not self.map_x.contains(*p):
+            self.left = self.now()
+        self._at = p
+
+    def lit(self) -> bool:
+        return super().lit() or (self.left is not None and self.now() < self.left + self.fade)
 
 
 def _on_x(s: screens.Scene) -> tuple[int, int]:
@@ -673,6 +700,33 @@ def test_the_map_x_is_read_with_the_pointer_off_it(monkeypatch, tmp_path, timing
     g = _game(monkeypatch, tmp_path, s, f"hover-first-{timing}", Timing=timing)
     g.refresh_window()
     g.move_screen(*_on_x(s))  # the pointer on the X's spot when the visit ends
+    map_redeem._leave_map(g)
+    assert s.map_closed == 1 and s.faults == []
+    assert not any("not open" in line for line in g.lines)
+    s = HoverX(1920, 1009, lost=2)  # the second tap lost too: read off the X as well
+    s.idle = 0
+    g = _game(monkeypatch, tmp_path, s, f"hover-stays-{timing}", Timing=timing)
+    with pytest.raises(StepAborted, match=map_redeem.X_STAYS):
+        map_redeem.map_redeem(g)
+    assert [e[0] for e in s.events].count("close") == 2 and s.faults == []
+
+
+@pytest.mark.parametrize("timing", ["safe", "fast"])
+def test_the_map_x_is_read_once_its_hover_light_faded(monkeypatch, tmp_path, timing):
+    """A hover's light fades in a moment, it does not go at once: read right after the
+    pointer left it, the X would still be unread. The park waits PARK_MS (the X unread here
+    0.2 s after the pointer left it), at the first read as after a lost tap (third review of
+    the 89H9TQ fix, 2026-12-16)."""
+    s = FadeX(1920, 1009, lost=1)
+    s.idle = 0
+    g = _game(monkeypatch, tmp_path, s, f"fade-{timing}", Timing=timing)
+    map_redeem.map_redeem(g)
+    assert [e[0] for e in s.events].count("close") == 2
+    assert s.map_closed == 1 and s.faults == []
+    s = FadeX(1920, 1009, lost=0)
+    g = _game(monkeypatch, tmp_path, s, f"fade-first-{timing}", Timing=timing)
+    g.refresh_window()
+    g.move_screen(*_on_x(s))
     map_redeem._leave_map(g)
     assert s.map_closed == 1 and s.faults == []
     assert not any("not open" in line for line in g.lines)
