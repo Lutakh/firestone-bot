@@ -6,6 +6,7 @@ everywhere, a black block inside as a game's shadows; numpy only."""
 
 from __future__ import annotations
 
+import logging
 import sys
 from dataclasses import replace
 
@@ -46,6 +47,8 @@ def pad(img: np.ndarray, top=0, bottom=0, left=0, right=0) -> np.ndarray:
 BARS = (35, 35, 0, 0)
 BARRED = pad(picture(1010, 1920), top=35, bottom=35)  # the report's screen
 FILLED = pad(picture(1080, 1920, seed=1))  # the same game at the screen's resolution
+SIDES = (0, 0, 240, 240)
+PILLARS = pad(picture(1080, 1440, seed=2), left=240, right=240)  # 4:3 on a 16:9 screen
 
 
 def frameless(handle=0x51, w=1920, h=1080) -> WindowInfo:
@@ -268,6 +271,39 @@ def test_overlays_in_the_corners_of_a_dark_screen_leave_the_bars_kept():
     assert fit(box, win, grab, clock).bars == BARS and grab.calls == 1
 
 
+@pytest.mark.parametrize("judged", ["both", "left", "right"])
+def test_overlays_in_the_corners_of_a_dark_screen_leave_side_bars_kept(judged):
+    """The same with bars at the sides (a 4:3 picture on a 16:9 screen), each judged on its
+    middle rows; with the other one lit all the way down (a window over it), each decides
+    alone (second review of the letterbox fix, 2026-12-16)."""
+    box, clock, win = Letterbox(), Clock(), frameless()
+    assert fit(box, win, Grabs(PILLARS), clock).bars == SIDES
+    dark = np.zeros_like(PILLARS)
+    left, right = slice(0, 240), slice(1680, 1920)
+    for cols in (left, right):
+        dark[:300, cols, :3] = 230  # 56 % of the bar lit, 26 % of its middle rows
+        dark[780:, cols, :3] = 230
+    if judged != "both":
+        dark[:, right if judged == "left" else left, :3] = 230
+    assert measure(dark) == NO_BARS and not gone(dark, SIDES)
+    clock.t += lb.TTL
+    grab = Grabs(dark)
+    assert fit(box, win, grab, clock).bars == SIDES and grab.calls == 1
+
+
+def test_black_is_dark_in_every_colour_channel():
+    """A pixel is black when its blue, green and red are all dark, whatever its alpha: a
+    picture lit in one channel only is no bar (second review of the letterbox fix,
+    2026-12-16: the mask's rewrite with np.maximum was pinned by no test)."""
+    px = np.array([[[0, 0, 200, 255], [0, 200, 0, 255], [200, 0, 0, 255], [5, 5, 5, 0]]], np.uint8)
+    assert lb._dark(px).tolist() == [[False, False, False, True]]
+    assert lb._dark(px[:, :, :3]).tolist() == [[False, False, False, True]]
+    for ch in range(3):
+        one = np.zeros((1010, 1920, 3), np.uint8)
+        one[..., ch] = picture(1010, 1920)[..., ch]
+        assert measure(pad(one, top=35, bottom=35)) == BARS, ch
+
+
 def test_bars_that_went_are_dropped_on_the_second_capture():
     box, clock, win = Letterbox(), Clock(), frameless()
     fit(box, win, Grabs(BARRED), clock)
@@ -339,9 +375,11 @@ def test_the_bars_are_said_once_and_their_end_too(monkeypatch):
 
 def test_a_relaunched_game_says_its_bars_once_they_are_measured(monkeypatch):
     """A relaunch is a new window: read before it is in front, or on its dark first screens,
-    it shows no bars yet, which is not said ("no black bars any more" and then the bars again
-    at every relaunch: review of the letterbox fix, 2026-12-16). A new window with a frame has
-    none: said."""
+    it shows no bars yet, which is not said to be none ("no black bars any more" and then the
+    bars again at every relaunch: review of the letterbox fix, 2026-12-16). That none are read
+    on it yet is said, so that the old window's bars are not the last line when the new one
+    has none (second review: they stayed it for good). A new window with a frame has none:
+    said."""
     g = Game(Settings(), time_scale=0.0001)
     lines: list[str] = []
     g.status_cb = lines.append
@@ -355,16 +393,24 @@ def test_a_relaunched_game_says_its_bars_once_they_are_measured(monkeypatch):
         "Window: black bars around the game's picture (35 px at the top and 35 px at the "
         "bottom): the bot works inside the picture, 1920x1010"
     )
-    assert lines == [said, said, "Window: no black bars around the game's picture any more"]
+    new_window = "Window: a new game window; no black bars read around its picture yet"
+    end = "Window: no black bars around the game's picture any more"
+    assert lines == [said, new_window, said, end]
+    lines.clear()
+    wins = iter([frameless(handle=0x54), frameless(handle=0x54)])
+    g.refresh_window()
+    g.refresh_window()
+    assert lines == []  # no bars said before it: nothing to say
 
 
-def test_a_game_gone_during_focus_does_not_stop_the_run(monkeypatch):
+def test_a_game_gone_during_focus_does_not_stop_the_run(monkeypatch, caplog):
     """The window read again by focus() (frameless, or restored from minimised) gone since
     the first read: logged, as the first read's, not raised into the cycle (review of the
     letterbox fix, 2026-12-16: 'Crashed, see log' instead of a relaunch at the next cycle)."""
     g = Game(Settings(), time_scale=0.0001)
     minimised = replace(frameless(), client=Rect(0, 0, 0, 0))
     monkeypatch.setattr(game_mod, "activate", lambda win: True)
+    caplog.set_level(logging.WARNING, logger="firestone_bot")
     for first in (frameless(), minimised):
         reads: list[int] = []
 
@@ -375,8 +421,11 @@ def test_a_game_gone_during_focus_does_not_stop_the_run(monkeypatch):
             return first
 
         monkeypatch.setattr(game_mod, "find_game_window", find)
+        caplog.clear()
         g.focus()
         assert len(reads) == 2
+        warnings = [r.getMessage() for r in caplog.records if r.levelno == logging.WARNING]
+        assert warnings == ["focus: game window not found"]
 
 
 def test_focus_reads_a_frameless_window_again_once_the_game_is_in_front(monkeypatch):

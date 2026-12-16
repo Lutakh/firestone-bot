@@ -219,15 +219,22 @@ class Game:
         """A status line when the black bars around the game's picture change: a fullscreen
         game drawn smaller than its screen (platform/letterbox.py); the client rect is the
         picture already. A new game window (a relaunch) that is frameless and shows none yet
-        says nothing: it is measured with the game in front only, and its first screens are
-        dark (review of the letterbox fix, 2026-12-16: a false "no black bars" line, then the
-        bars again, at relaunches)."""
+        is not said to have none: it is measured with the game in front only, and its first
+        screens are dark (review of the letterbox fix, 2026-12-16: a false "no black bars"
+        line, then the bars again, at relaunches). When bars were said for the old window,
+        that none are read on the new one yet is said, so the last line does not go on
+        claiming them (second review: a relaunch that came back without bars left them the
+        last line for good)."""
         bars = getattr(win, "bars", NO_BARS)
         if not win.client.w:
             return  # minimised: no bars read
         if win.handle != self._bars_handle:
             self._bars_handle = win.handle
             if not any(bars) and win.outer == win.client:
+                if any(self._bars_said):
+                    self.status(
+                        "Window: a new game window; no black bars read around its picture yet"
+                    )
                 self._bars_said = NO_BARS
                 return
         if bars == self._bars_said:
@@ -415,6 +422,7 @@ class Game:
         if not self.dry_run:
             inp.move(sx, sy)
             inp.click()
+        self.clicked_at = self.now()
         return True
 
     def drag(self, x1: int, y1: int, x2: int, y2: int, anchor=None) -> None:

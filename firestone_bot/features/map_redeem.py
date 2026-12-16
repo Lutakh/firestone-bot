@@ -44,6 +44,12 @@ CHECKS_CAP = 12  # completed missions claimed per visit (one per loop; SafetyCap
 TAP_MS = 1000  # after a press on a popup's button: the screen-change wait or the sleep
 STUCK = "a mission popup stays open"  # StepAborted: the runner leaves the map
 X_STAYS = "the map's X stays"  # StepAborted at the end with Campaign=0: the same
+# The pointer off the map's X before the X is read at the end of a visit (Campaign=0): a
+# hovered button is drawn lighter, and an X unread under the pointer after a lost tap would
+# end the visit with the map open (third review of the 89H9TQ fix, 2026-12-16). Open sea
+# south-west of Ebony Jungle, where the map's drags start: nothing there opens anything.
+LEAVE_PARK = atlas.Point(*atlas.MAP_DRAG_FROM, atlas.ANCHOR_CENTER)
+PARK_MS = 300  # the hover's light fades (chaos.PARK_SETTLE_MS, research.PARK_MS)
 # What a free speed-up came to (_speed_up)
 DONE, GEM_MET, LEFT_OPEN = "done", "gem met", "left open"
 
@@ -303,13 +309,16 @@ def _leave_map(g: Game) -> None:
     again sooner, a late tap's map would have closed under the second one, which then went
     to the main screen's gear: the settings window, under the hero step (review of the
     89H9TQ fix, 2026-12-16). No X at all: the map is not open (go_map gave up, or a stray
-    tap left it), nothing is tapped: big_close's blind tap would be on that gear too."""
+    tap left it), nothing is tapped: big_close's blind tap would be on that gear too. The X
+    is read with the pointer parked off it (LEAVE_PARK)."""
+    _park(g)
     if not _map_x(g):
         g.status("Map: no X at the top right (the map is not open), nothing to close")
         return
     for _ in range(2):
         big_close(g)
         end = (g.clicked_at if g.clicked_at is not None else g.now()) + LATE_MS / 1000
+        _park(g)
         while _map_x(g):
             if end - g.now() <= 0.001:
                 break
@@ -318,3 +327,9 @@ def _leave_map(g: Game) -> None:
             return
     g.status("Map: the map's X stays after two taps; map section stopped")
     raise StepAborted(X_STAYS)
+
+
+def _park(g: Game) -> None:
+    """The pointer onto LEAVE_PARK, the hover's light faded (PARK_MS)."""
+    g.move_to(LEAVE_PARK)
+    g.sleep(PARK_MS)

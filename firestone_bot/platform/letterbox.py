@@ -8,9 +8,10 @@ interface style read as classic, the X's not found, the reads and taps up to 60 
 at the dialogs' X), until the player went back to a maximised window. The macOS backend
 measures its own bars on the window's own image (platform/mac/window.py); here they are
 measured on a capture of the screen, so only while the game is in front, and kept for the
-window's geometry: measured again at the first read of the window with the game in front TTL s
-or more after (Game.focus, the foreground guard bringing the game back, the environment
-checks), so a feature that runs longer without one keeps its reading that long.
+window's geometry: measured again at a read of the window made with the game already in front
+TTL s or more after (Game.focus during a cycle, the environment checks; once focus() or the
+foreground guard has brought the game forward, only a window without bars taken out is read
+again), so a feature that runs longer without such a read keeps its reading that long.
 
 A window with a frame draws its picture over its whole client (Unity's windowed modes): it is
 never measured. A capture whose bars could be a dark screen (a loading screen, bars on both

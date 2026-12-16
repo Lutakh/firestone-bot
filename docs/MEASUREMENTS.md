@@ -1113,12 +1113,24 @@ Shadow missions came with game 8.2.2 (2024-11-12): 2 squads, about 7 h. Client p
   on the map's X the game takes 1.5 to 2.5 s late was tapped again once the map had closed, on
   the main screen's gear (the settings window: a false stop, or the window under the hero step):
   the X is now read until LATE_MS after the click before a second tap. In fast timing the first
-  map click came 1.7 s after a list tap that showed nothing, under its popup 2 to 3 s late:
-  waited out too, from the click (Game.clicked_at; it was counted from after the tap's 1 s
-  settle). A stop at the end said 'a mission popup stays open': 'the map's X stays'. Tests: the
-  wait before the campaign at every delay, the wait's bound, the X readers on real main-screen
-  crops (the gear is 56 levels from DIALOG_CLOSE_X's colour, its variation 30). Refuted: a hover
-  tint of the classic gear (the owner's captures with the pointer on it show none).
+  map click came 1.7 s after a list tap that showed nothing, under its popup more than 1.7 s
+  late (up to LATE_MS): waited out too, from the click (Game.clicked_at; it was counted from
+  after the tap's 1 s settle). A stop at the end said 'a mission popup stays open': 'the map's X
+  stays'. Tests: the wait before the campaign at every delay, the wait's bound, the X readers on
+  real main-screen crops (the gear is 52 levels from DIALOG_CLOSE_X's colour in the rect the bot
+  searches, the probe's grown by 1 px, and 56 in the probe's own; its variation 30). Refuted: a
+  hover tint of the classic gear (the owner's captures with the pointer on it show none).
+- Third review (2026-12-16, of the second's fixes, with the bars; each finding verified): the
+  map's X was read with the pointer on it after the tap, and a hovered button is drawn lighter
+  (the bot parks its pointer before its colour reads elsewhere): an X unread under the pointer
+  after a lost tap would end the visit with the map open, and a pointer left on its spot by an
+  earlier tap would read as no map. The pointer is now parked on open sea (MAP_DRAG_FROM, where
+  the map's drags start) 0.3 s before each read. Whether the hovered X is still read was not
+  measured. Tests: the end's wait counted from the list click (it was checked against the time
+  the code kept), the second tap LATE_MS and a hover after the first and the stop LATE_MS after
+  the second, the X unread under the pointer. Left: a tap the game takes between LATE_MS and
+  LATE_MS plus the second tap's hover late (3 to 4 s in safe timing, 3 to 3.15 s in fast) gets
+  the second tap on the main screen's gear.
 
 ## 2026-12-16 — a fullscreen game picture between black bars (report 89H9TQ, a player's captures)
 
@@ -1140,12 +1152,12 @@ Shadow missions came with game 8.2.2 (2024-11-12): 2 squads, about 7 h. Client p
   other (the odd px of a centred picture); the picture's first line inside each bar half not
   black at least (a loading screen's logo on black reads as no bars); the picture's shape
   1.2..2.6. Measured on a capture of the screen, the game in front, for a frameless window only
-  (a window with a frame draws its picture over its whole client), again at the first read of
-  the window with the game in front 10 s or more after; a change is read again 0.25 s later and
-  the second capture decides (the first after the game comes in front can still show the window
-  that was there); bars read are kept for a reading without bars while one of their places stays
-  black (a notification over one of them), dropped when each place is half not black at least;
-  other bars replace them.
+  (a window with a frame draws its picture over its whole client), again at a read of the window
+  made with the game already in front 10 s or more after; a change is read again 0.25 s later
+  and the second capture decides (the first after the game comes in front can still show the
+  window that was there); bars read are kept for a reading without bars while one of their
+  places stays black (a notification over one of them), dropped when each place is half not
+  black at least; other bars replace them.
 - Review of the fix (2026-12-16, with the map's end: four reviewers, each finding verified): for
   the bars, the 8 findings of their two reviewers confirmed, and 5 of the docs' one. A corner
   overlay over a bar (a Steam FPS counter, an OSD, a voice widget: Unity draws its bars on the
@@ -1159,3 +1171,10 @@ Shadow missions came with game 8.2.2 (2024-11-12): 2 squads, about 7 h. Client p
   of the 1010 px, the errors up to 60 px rather than 35, the 10 s, two misses captured rather
   than three). On the 578 images of the repository and the report's 9, the middle-part rule
   reads as the whole-line one.
+- Second review (2026-12-16, of the first's fixes, with the map's end; each finding verified): a
+  relaunch whose new window had no bars left the old window's bars the last line for good (its
+  first read was silent, every later one equal to it): a new window now says that none are read
+  on it yet when bars were said before. Bringing the game back to the front measures again only
+  a window without bars taken out (the docs said every one). Tests: the mask's three channels
+  (any one of them dropped passed the suite: the test pictures are lit in all three), the side
+  bars' middle rows in gone(), the focus warning.

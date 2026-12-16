@@ -41,16 +41,17 @@
      style"). Closed 2026-12-15: with Campaign=0 the Hero upgrades step ran on the map after
      every visit (its mode button search found the map's Rank List, clicked six times, and
      the heroes were never upgraded: report 89H9TQ). The visit now ends on the map's X, read
-     by its look (close_x, or DIALOG_CLOSE_X at its place), and read again until LATE_MS
-     after the click (a tap the game takes late: tapped again sooner, the second tap went to
-     the main screen's gear once the map closed), then tapped once more, then the map section
-     stops ("the map's X stays"). With no X read nothing is tapped (the map is not open:
-     big_close's blind tap would be on the classic main screen's gear, whose settings window
-     would take the heroes' clicks). The last list tap that showed nothing is waited out
-     until LATE_MS after its click before the first map click, the paid reset and the end: in
-     fast timing the end read 2.2 s after it and a popup later than that took the X's tap,
-     and the first map click came 1.7 s after it (reviews of the fix, 2026-12-16). The Hero
-     upgrades step itself still does not check that it starts on the main screen.
+     by its look (close_x, or DIALOG_CLOSE_X at its place) with the pointer parked off it (a
+     hovered button is drawn lighter), and read again until LATE_MS after the click (a tap
+     the game takes late: tapped again sooner, the second tap went to the main screen's gear
+     once the map closed), then tapped once more, then the map section stops ("the map's X
+     stays"). With no X read nothing is tapped (the map is not open: big_close's blind tap
+     would be on the classic main screen's gear, whose settings window would take the heroes'
+     clicks). The last list tap that showed nothing is waited out until LATE_MS after its
+     click before the first map click, the paid reset and the end: in fast timing the end
+     read 2.2 s after it and a popup later than that took the X's tap, and the first map
+     click came 1.7 s after it (reviews of the fix, 2026-12-16). The Hero upgrades step
+     itself still does not check that it starts on the main screen.
   2. Daily reset (SHOP_MYSTERY_CLAIM_READY, (left, bottom) on the centred shop: misses at
      16:10, 4:3, 21:9, and every daily counter then freezes; add a time-based fallback);
      chaos rift entry (CHAOS_DOT / CHAOS_OPEN right-anchored on the centred guild map: 63 px
@@ -224,16 +225,17 @@
   takes them out of the client rect (platform/letterbox.py; said in the status line and the
   Environment). A bar line is judged on its middle part, so an overlay in a corner (an FPS
   counter, a voice chat's widget) leaves the bars read; the Environment drops them once they are
-  gone; a relaunch says nothing until its window is measured (review of the fix, 2026-12-16).
-  Left: the bars are not found while the bot's activity overlay sits over the top one (Windows
-  before 10 2004, no capture exclusion), nor while a window covers the middle part of a bar when
-  they are first read. A reading is kept until the first read of the window with the game in
-  front 10 s or more later (the next focus(), the foreground guard bringing the game back, an
-  environment check): a feature that runs longer without one, such as a research visit of 30 to
-  50 s in that report, keeps it that long. A dark screen of the game with black bands at both
-  ends and its first lines inside them half lit at least would be read as bars while it shows,
-  and until such a read shows each bar's place half lit; a picture whose edge rows are black
-  reads as bigger bars until such a read (none seen). macOS keeps its own measure
+  gone; a relaunched window says that no bars are read on it yet until they are (reviews of the
+  fix, 2026-12-16). Left: the bars are not found while the bot's activity overlay sits over the
+  top one (Windows before 10 2004, no capture exclusion), nor while a window covers the middle
+  part of a bar when they are first read. A reading is kept until a read of the window made with
+  the game already in front 10 s or more later (the next focus() with the game in front, an
+  environment check; bringing the game back to the front reads again only a window without bars
+  taken out): a feature that runs longer without one, such as a research visit of 30 to 50 s in
+  that report, keeps it that long. A dark screen of the game with black bands at both ends and
+  its first lines inside them half lit at least would be read as bars while it shows, and until
+  such a read shows each bar's place half lit; a picture whose edge rows are black reads as
+  bigger bars until such a read (none seen). macOS keeps its own measure
   (platform/mac/window.py).
 
 - Activity overlay not visible on Windows (owner, 2026-09-07): the log says "overlay ready

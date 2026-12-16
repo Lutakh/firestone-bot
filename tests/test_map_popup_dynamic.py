@@ -14,7 +14,7 @@ import numpy as np
 import pytest
 
 from firestone_bot.features import map_align, map_detect, map_redeem, map_start
-from firestone_bot.game import BotStopped, GameNotInFront, StepAborted
+from firestone_bot.game import BotStopped, Game, GameNotInFront, StepAborted
 from firestone_bot.inputguard import UserInterrupted
 from firestone_bot.vision import atlas, mission_popup
 from tests import screens
@@ -386,7 +386,7 @@ def test_a_popup_the_reader_cannot_see_that_opens_late(monkeypatch, tmp_path, wa
 
 
 @pytest.mark.parametrize("timing", ["safe", "fast"])
-@pytest.mark.parametrize("delay", [1.5, 2.0, 2.3, 2.6, 2.95])
+@pytest.mark.parametrize("delay", [1.5, 1.8, 2.0, 2.3, 2.6, 2.95])
 def test_what_the_list_tap_opens_late_is_closed_before_the_first_map_click(
     monkeypatch, tmp_path, timing, delay
 ):
@@ -394,7 +394,7 @@ def test_what_the_list_tap_opens_late_is_closed_before_the_first_map_click(
     look before that tap goes with the visit to the troops (map_redeem's Watch), so the
     change is seen before the map is searched and clicked, and closed beside, never clicked
     through (the hitch delays the mission's popup too). Up to LATE_MS late: in fast timing
-    the first map click came 1.7 s after the list tap, under a popup 2 s late or more
+    the first map click came 1.7 s after the list tap, under a popup more than 1.7 s late
     (review of the 89H9TQ fix, 2026-12-16): that tap is waited out first."""
     s = screens.LateScene(1920, 1009, delay=delay)
     s.list_queue, s.queue, s.idle = ["paid+rb"], ["start"], 2
@@ -504,7 +504,9 @@ def test_a_list_popup_shown_after_the_checks_is_closed_before_the_campaign(
 def test_the_end_waits_only_for_a_list_tap_that_showed_nothing(monkeypatch, tmp_path, timing):
     """A list tap that showed a popup (every visit of report 89H9TQ: a mission in progress)
     leaves nothing to wait for at the end; one that showed nothing is waited out until
-    LATE_MS after its click, no longer (review of the 89H9TQ fix, 2026-12-16)."""
+    LATE_MS after its click, no longer: counted from the click, as map_start counts its own
+    (reviews of the 89H9TQ fix, 2026-12-16: counted from the tap's return, after its settle,
+    it ended 1 s later). In safe timing the end comes after LATE_MS: nothing is waited."""
     waits = []
     real = map_redeem._wait_listed
 
@@ -523,10 +525,21 @@ def test_the_end_waits_only_for_a_list_tap_that_showed_nothing(monkeypatch, tmp_
     s = screens.Scene(1920, 1009)
     s.idle = 0  # the list tap shows nothing
     g = _game(monkeypatch, tmp_path, s, f"wait-{timing}", Timing=timing)
+    clicks = []
+    press = s.press
+
+    def pressed(x, y):
+        if s.source == "list":
+            clicks.append(s.now())
+        press(x, y)
+
+    s.press = pressed
     map_redeem.map_redeem(g)
     ((listed, start, end),) = waits
-    assert listed is not None and s.map_closed == 1
-    assert end - listed <= map_start.LATE_MS / 1000 + 0.001 or end == start
+    (click,) = clicks
+    assert listed == pytest.approx(click, abs=0.001) and s.map_closed == 1
+    late = map_start.LATE_MS / 1000
+    assert end - click == pytest.approx(max(late, start - click), abs=0.001)
 
 
 @pytest.mark.parametrize("delay", [1.8, 2.3, 2.6, 2.95])
@@ -585,16 +598,84 @@ def test_a_tap_on_the_map_x_that_is_lost_is_made_again(monkeypatch, tmp_path):
     assert [e[0] for e in s.events].count("close") == 2
 
 
-def test_a_map_x_that_stays_stops_the_map_section(monkeypatch, tmp_path):
-    """Two taps on the map's X and it is still there: the visit ends stuck (the runner's
-    recovery goes back to the main screen), not a third blind tap."""
+@pytest.mark.parametrize("timing", ["safe", "fast"])
+def test_a_map_x_that_stays_stops_the_map_section(monkeypatch, tmp_path, timing):
+    """Two taps on the map's X and it is still there: the visit ends (the runner's recovery
+    goes back to the main screen), not a third blind tap. Each tap is read again until
+    LATE_MS after its click, no longer: the second tap comes LATE_MS and a hover after the
+    first, the stop LATE_MS after the second (third review of the 89H9TQ fix, 2026-12-16)."""
     s = LostClose(1920, 1009, lost=5)
     s.idle = 0
-    g = _game(monkeypatch, tmp_path, s, "stuck-close", Timing="fast")
+    g = _game(monkeypatch, tmp_path, s, f"stuck-close-{timing}", Timing=timing)
+    closes = []
+    press = s.press
+
+    def pressed(x, y):
+        if s.source == "close":
+            closes.append(s.now())
+        press(x, y)
+
+    s.press = pressed
     with pytest.raises(StepAborted, match=map_redeem.X_STAYS):
         map_redeem.map_redeem(g)
+    stopped = s.now()
     assert [e[0] for e in s.events].count("close") == 2 and s.faults == []
     assert "Map: the map's X stays after two taps; map section stopped" in g.lines
+    hover = (Game.HOVER_FAST_MS if timing == "fast" else Game.HOVER_SAFE_MS) / 1000
+    late = map_start.LATE_MS / 1000
+    first, second = closes
+    assert second - first == pytest.approx(late + hover, abs=0.01)
+    assert stopped - second == pytest.approx(late, abs=0.01)
+
+
+class HoverX(LostClose):
+    """The map's X unread while the pointer is on it: a hovered button is drawn lighter (here
+    white, the bench's stand-in for an X neither reader reads); the first `lost` taps on it
+    taken by nothing."""
+
+    def client_image(self, popup):
+        img = super().client_image(popup)
+        b = self.map_x
+        if self.on_main or popup is not None or not b.contains(*self.pointer):
+            return img
+        c = self.client
+        x1, y1 = max(0, int(b.x1) - c.x), max(0, int(b.y1) - c.y)
+        img = img.copy()
+        img[y1 : int(b.y2 + 1) - c.y, x1 : int(b.x2 + 1) - c.x] = 255
+        return img
+
+
+def _on_x(s: screens.Scene) -> tuple[int, int]:
+    """The map's X's centre, screen px."""
+    b = s.map_x
+    return round((b.x1 + b.x2) / 2), round((b.y1 + b.y2) / 2)
+
+
+@pytest.mark.parametrize("timing", ["safe", "fast"])
+def test_the_map_x_is_read_with_the_pointer_off_it(monkeypatch, tmp_path, timing):
+    """A hovered button is drawn lighter, the map's X too: read under the pointer, a lost
+    tap on it would read as the map gone and the visit end with the map open (report
+    89H9TQ's problem), and a pointer left on its spot by an earlier tap (a screen closed by
+    its own X there) as no map at all. The X is read with the pointer parked on open sea
+    (third review of the 89H9TQ fix, 2026-12-16)."""
+    s = HoverX(1920, 1009, lost=1)
+    s.idle = 0
+    g = _game(monkeypatch, tmp_path, s, f"hover-{timing}", Timing=timing)
+    g.refresh_window()
+    g.move_screen(*_on_x(s))
+    assert not map_redeem._map_x(g)  # the bench: unread under the pointer
+    g.move_to(map_redeem.LEAVE_PARK)
+    assert map_redeem._map_x(g)
+    map_redeem.map_redeem(g)
+    assert [e[0] for e in s.events].count("close") == 2  # the lost tap made again
+    assert s.map_closed == 1 and s.faults == []
+    s = HoverX(1920, 1009, lost=0)
+    g = _game(monkeypatch, tmp_path, s, f"hover-first-{timing}", Timing=timing)
+    g.refresh_window()
+    g.move_screen(*_on_x(s))  # the pointer on the X's spot when the visit ends
+    map_redeem._leave_map(g)
+    assert s.map_closed == 1 and s.faults == []
+    assert not any("not open" in line for line in g.lines)
 
 
 class SlowClose(screens.Scene):
@@ -648,7 +729,8 @@ def test_the_map_x_is_not_read_on_real_main_screens(monkeypatch, style, key):
     """Real main-screen crops with orange art or the gear in the top-right area
     (tests/test_close_x.py's fixture): neither reader sees an X, in either style. The bench's
     main screen is a flat colour (review of the 89H9TQ fix: a probe loosened to read the
-    gear passed every test; the gear is 56 levels from its colour, its variation 30)."""
+    gear passed every test; the gear is 52 levels from its colour in the rect the bot
+    searches, its variation 30)."""
     from firestone_bot import game as game_mod
     from firestone_bot.game import Game
     from firestone_bot.platform import capture

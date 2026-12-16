@@ -404,6 +404,7 @@ def test_a_calm_click_goes_out_with_the_game_in_front(live_game):
     g.input_pending = lambda: False
     assert g.click_screen_if_calm(6, 6) is True
     assert sent == [("move", 6, 6), ("click",)] and guard.calls == 1
+    assert 0 <= g.now() - g.clicked_at < 1  # its time kept, as click()'s (third review)
 
 
 def test_a_click_decided_before_the_users_input_is_held(live_game):
@@ -413,7 +414,7 @@ def test_a_click_decided_before_the_users_input_is_held(live_game):
     g.front_guard = guard = RecordingGuard()
     g.input_pending = lambda: True
     assert g.click_screen_if_calm(6, 6) is False
-    assert sent == [] and guard.calls == 0
+    assert sent == [] and guard.calls == 0 and g.clicked_at is None
 
 
 def test_a_click_decided_before_the_game_came_back_to_the_front_is_held(live_game):
