@@ -1198,25 +1198,32 @@ Shadow missions came with game 8.2.2 (2024-11-12): 2 squads, about 7 h. Client p
 - The owner's logs from 2026-12-09 to 2026-12-16 17:23 (the switch on, Dragon Blood only,
   1920x1009): 7632 visits; 1064 reads of the idle slot by its marker, 91 free experiments
   completed, 2 complete ones collected, 6475 paid ones passed, and 1157 starts, the sum of the
-  first three. Most starts did not take: 1047 of the 1064 after an idle read were followed by
+  first three. Most starts did not take: 1048 of the 1064 after an idle read were followed by
   another idle read at the next visit (16 idle periods, the longest 4 h 31 min, read about every
-  70 s), so a collect click on an idle slot whose marker missed would not have started it
+  75 s), so a collect click on an idle slot whose marker missed would not have started it
   either, and the starts do not show whether a marker missed. Inside those periods none did (no
   complete read between two idle reads). Of the 2 complete reads, 2026-12-16 10:12:24 came after
   a running experiment and its start took (running at the next visit); 2026-12-09 20:19:39, the
   first visit after a restart and idle at the next one, cannot be told from a marker miss. The
   Strange Dust and Exotic Coins slots are not run there.
-- Review of the fix (2026-12-16, each finding verified): the thirds rule anchors Dragon Blood's
-  entries to the centre and Strange Dust's and Exotic Coins' to the right, the markers to the
-  centre row and the buttons to the bottom one. Off the 1920:1009 shape the places part: across,
-  Strange Dust's and Exotic Coins' by 63 logical px at 16:9 (1920x1080, 1280x720, 2560x1440), 29
-  at 1366x697, 21 at 1920x1032 and 32 at 2560x1302; down, every slot's buttons by 9 px at
-  1920x1100, 56 at 1600x1000 and 213 at 1280x1024. The owner's capture drawn with one anchor for
-  the whole panel and read by the bot's probes: with the panel centred, an idle Strange Dust or
-  Exotic Coins slot read no marker (13 px wide, read 63 px off) while its green button (216 px
-  wide) still read, so the switch off left it unstarted at 16:9; with the panel right-anchored,
-  Dragon Blood (at 1366x697, 1920x1032 and 2560x1302; at 16:9 its green button read only on its
-  edge). The marker is now read at four anchors (centre or right, centre or bottom), each needed
-  somewhere (at 1920x1100 a read in the bottom row falls 9 px lower and misses the dot), and a
-  bench draws the panel at each (tests/test_alchemist_free.py); the review's own test, drawing
-  the owner's capture, passes too.
+- Reviews of the fix (2026-12-16, each finding verified): the thirds rule anchors Dragon Blood's
+  entries to the centre and Strange Dust's and Exotic Coins' to the right (Strange Dust's button
+  crop, read corner by corner, to the centre at its left edge), the markers to the centre row
+  and the buttons to the bottom one. Off the 1920:1009 shape the places part: across, Strange
+  Dust's and Exotic Coins' by 63 logical px at 16:9 (1920x1080, 1280x720, 2560x1440), 29 at
+  1366x697, 21 at 1920x1032 and 32 at 2560x1302; down, on clients taller than 16:9 only, each
+  row from the next by (h - 0.5625 w) / 2 client px: 9 logical px at 1920x1100, 12 at 1440x829,
+  23 at 1920x1129, 31 at 2560x1529, 56 at 1600x1000 and 213 at 1280x1024. The owner's capture
+  drawn with one anchor for the whole panel and read by the bot's probes: with the panel
+  centred, an idle Strange Dust or Exotic Coins slot read no marker (13 px wide, read 63 px off)
+  while its green button (216 px wide) still read, so the switch off left it unstarted at 16:9;
+  with the panel right-anchored, Dragon Blood (at 1366x697, 1920x1032 and 2560x1302; at 16:9 its
+  green button read only on its edge). Read at four places (centre or right, centre or bottom),
+  the marker still missed a panel anchored to the top at 1440x829, 1920x1111 and 2880x1658
+  (aspects 1.72 to 1.75), where the green button still read. It is now read at six (centre or
+  right across; top, centre or bottom down), each needed on the bench that draws the panel with
+  each anchor (tests/test_alchemist_free.py): the top ones for a panel anchored to the top at
+  1920x1100 and 1440x829, the centre-row ones for one anchored to the centre row at 2560x1529,
+  the bottom ones for one anchored to the bottom at 1600x1000 and 2560x1529. No complete slot
+  drawn there next to idle ones reads a marker. Both reviews' own tests, drawing the owner's
+  capture, pass.

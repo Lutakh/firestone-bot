@@ -214,13 +214,17 @@
   when the switch is off and the slot reads complete: its green button read, its idle marker
   read nowhere. An idle slot's Start button is green too (the owner's captures), so the yellow
   marker alone tells them apart, as in the collect pass. The thirds rule anchors the slots'
-  entries apart (Dialog content anchors): at 16:9 an idle Strange Dust or Exotic Coins slot's
-  marker was read 63 px off while its wide green button still read, and the slot was left
-  unstarted (review of the fix); the marker is now read at each anchor the panel may have. A
-  marker missed everywhere would still leave an idle slot unstarted while the switch is off (the
-  status line says complete; one capture per slot and session); a complete slot showing the
-  marker's yellow at one of the four places would be collected by the start click, as before the
-  fix.
+  entries apart (Dialog content anchors): at 16:9 with the panel centred, an idle Strange Dust
+  or Exotic Coins slot's marker was read 63 px off while its wide green button still read, and
+  the slot was left unstarted (first review of the fix); read at four places, the marker still
+  missed every slot of a panel anchored to the top on clients a little taller than 16:9
+  (1440x829; second review). It is now read wherever the panel's anchor may put it: across at
+  the centre or the right (not the left: the panel lies on the screen's right half), down at the
+  top, the centre or the bottom. A marker missed at all six places would still leave an idle
+  slot unstarted while the switch is off (the status line says complete; one capture per slot
+  and session); a complete slot showing the marker's yellow at one of them would be collected by
+  the start click, as before the fix (a neighbour's marker falls on one of them at aspects about
+  2.55 to 2.63 and 3.24 to 3.32, between 21:9 and 32:9).
 
 - A fullscreen game picture between black bars (report 89H9TQ, fixed 2026-12-16): that player's
   game, in fullscreen on a 1920x1080 screen, drew a 1920x1010 picture between two black bars
@@ -375,15 +379,21 @@
   explicit anchor has the same latent error: audit them (the events list, event page, battle
   pass, character page, chest dialog, alchemist, guardian, tavern, arena, engineer, research
   popup were given centre anchors as they were hit). The alchemist's slots (2026-12-16): Dragon
-  Blood's entries take the centre anchor, Strange Dust's and Exotic Coins' the right one, the
-  markers the centre row and the buttons and start points the bottom one. The panel is likely
-  centred: the 1280x720 run of 2026-09-03 logged a coin experiment collected, which fits an idle
-  Exotic Coins slot read as complete (its marker missed, its green button read, and the collect
-  click started it). Then at 16:9 Strange Dust's and Exotic Coins' reads and clicks are 63 px
-  off (their wide buttons still take the clicks), and on clients taller than 1920:1009 every
-  slot's start point is below its button (56 px at 1600x1000, 213 px at 1280x1024): no start
-  would take there. To measure on a capture of the alchemist at 1280x720 and one at 1600x1000
-  before giving ALCHEMY_SLOTS the panel's anchor.
+  Blood's entries take the centre anchor, Strange Dust's and Exotic Coins' the right one
+  (Strange Dust's button crop, read corner by corner, the centre one at its left edge, x 1196),
+  the markers the centre row and the buttons and start points the bottom one. The panel is
+  likely centred: the 1280x720 run of 2026-09-03 logged a coin experiment collected, which fits
+  an idle Exotic Coins slot read as complete (its marker missed, its green button read, and the
+  collect click started it), and the mailbox, a panel across the canvas, is centred at every
+  client shape measured (vision/mailbox.py). Then at 16:9 Strange Dust's and Exotic Coins' reads
+  and clicks are 63 px off (their wide buttons still take the clicks), and on clients taller
+  than 16:9 (up to 16:9 the rows are one place) the start points fall lower on the panel by (h -
+  0.5625 w) / 2 client px: 9 logical px at 1920x1100, where they still land within the buttons
+  (Strange Dust's on its dark lower edge; the Start button spans y 731 to 801), 23 at 1920x1129,
+  where Strange Dust's falls under its button, 56 at 1600x1000 and 213 at 1280x1024, where none
+  lands on its button and no start would take. To measure on a capture of the alchemist at
+  1280x720 and one at 1600x1000 before giving ALCHEMY_SLOTS the panel's anchor (and _read, which
+  passes none to region_image).
 - Events bell (2026-09-09): the gift's own red moves between x 595 and 608 and a one-pixel
   probe kept passing for the bell; the rect now sits above the gift and the classic layout
   counts red pixels (`bells.bell_in`, threshold scaled with the client). Still unverified
