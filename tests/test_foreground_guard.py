@@ -448,13 +448,17 @@ def test_a_held_tap_sends_no_click(live_game):
     asked = []
     assert g.tap(Point(100, 100), 0, hold=lambda: asked.append(1) or True) is False
     assert [e[0] for e in sent] == ["move"] and asked == [1]
+    assert g.tap_screen(6, 6, 0, hold=lambda: asked.append(2) or True) is False
+    assert [e[0] for e in sent] == ["move", "move"] and asked == [1, 2]
 
 
 def test_a_tap_not_held_clicks(live_game):
     g, sent = live_game
     assert g.tap(Point(100, 100), 0, hold=lambda: False) is True
     assert g.tap(Point(100, 100), 0) is True
-    assert [e[0] for e in sent] == ["move", "click", "move", "click"]
+    assert g.tap_screen(6, 6, 0, hold=lambda: False) is True
+    assert g.tap_screen(6, 6, 0) is True
+    assert [e[0] for e in sent] == ["move", "click"] * 4
 
 
 def test_focus_warns_only_without_a_guard(monkeypatch, caplog):

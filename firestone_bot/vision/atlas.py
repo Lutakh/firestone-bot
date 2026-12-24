@@ -178,8 +178,9 @@ EVENTS_PAGE_CLOSE = Point(1715, 124, (CENTER, CENTER))  # X of the event page (c
 # the owner's basic event pages (1920x1009, 2026-09-26/27), where the list's own ring
 # (EVENTS_CLOSE_X) is covered. The Decorated Heroes check counts a page as another event's
 # only when this ring shows (a page it does not recognise gives no verdict, review
-# 2026-09-28). Not seen live yet (no basic event ran on 2026-09-28): should it miss, a basic
-# event's card gives no verdict and the switch stays on, the safe side.
+# 2026-09-28). It shows on World domination's page, and on the Winter festival's at 13 window
+# shapes (2026-12-24); should it miss one, its card gives no verdict and the switch stays on,
+# the safe side.
 EVENTS_PAGE_CLOSE_X = Probe(
     1688, 121, 1696, 127, DIALOG_RING, 20, "events_page_close_x", (CENTER, CENTER)
 )
@@ -223,6 +224,39 @@ EVENTS_CHALLENGE_CLAIMS = (  # :25-43 (probe, claim button) - still valid in the
         Point(1500, 837, (CENTER, CENTER)),
     ),
 )
+
+# --- Christmas event, "Frostfire Festival" in the game (Python-only, measured 2026-12-24) -----
+# Its card opens a full-screen view of its own kind: a cabin with 15 gifts on the floor, one of
+# them free each day (features/christmas_event.py). Measured on the owner's client (Epic,
+# 1920x1009) and checked on captures at 12 other window shapes, 1000x1000 to 1920x540: the
+# whole scene keeps the window's centre within 1 px, the "Milestone" medallion its left edge,
+# the X its top-right corner (that one is read by its look, features/event_pages.py).
+# Fixed patches of that picture, no flame, snow, lamp nor moving character on them: a logical
+# rect, its anchor and its mean colour (R, G, B).
+XMAS_SCENE = (
+    ((480, 45, 700, 91), ANCHOR_CENTER, (63, 30, 19)),  # the wall, along the top
+    ((880, 91, 1100, 131), ANCHOR_CENTER, (78, 37, 22)),  # the wall, above the fireplace
+    ((240, 207, 262, 591), ANCHOR_CENTER, (68, 27, 19)),  # the left window's frame
+    ((1420, 751, 1500, 811), ANCHOR_CENTER, (120, 68, 36)),  # the big cookie
+    ((1100, 1006, 1500, 1036), ANCHOR_CENTER, (83, 50, 39)),  # the floor below the dog
+    ((72, 541, 104, 571), (LEFT, CENTER), (220, 168, 97)),  # the Milestone medallion's bell
+)
+# The centres of the 15 gifts, all of one shape; a gift opened leaves its place empty.
+XMAS_GIFTS = tuple(
+    Point(x, y, ANCHOR_CENTER)
+    for x, y in (
+        *((153, 834), (280, 812), (396, 834), (538, 849), (662, 853), (774, 842), (886, 845)),
+        *((1002, 868), (142, 950), (273, 931), (392, 957), (542, 965), (680, 972), (800, 950)),
+        (920, 958),
+    )
+)
+# The gold outline drawn around each gift while one can be opened: its line from the top left
+# of the box, down and along the bottom, up to the top right, from the gift's centre.
+XMAS_GIFT_OUTLINE = ((-55, -24), (-51, 0), (-47, 38), (0, 54), (49, 39), (52, 0), (55, -24))
+# The chosen gift's green "Open" (client x 804..1116, y 656..732): the button and the parts of it
+# left and right of its word. The reward's OK is read by its look (vision/mailbox.py).
+XMAS_OPEN = Point(960, 725, ANCHOR_CENTER)
+XMAS_OPEN_SIDES = ((815, 697, 905, 753), (1015, 697, 1105, 753))
 
 # --- Battle pass (Python-only, measured 2026-09-04) -----------------------------------------
 BP_ICON = Point(445, 961, ANCHOR_BOTTOM_CENTER)  # bottom-bar button (client (445,930))

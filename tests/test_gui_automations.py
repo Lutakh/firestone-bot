@@ -144,6 +144,19 @@ def test_decorated_heroes_switch_is_read_only_while_the_bot_turns_it_on_and_off(
     assert enabled(model, "daily_rewards", "EventDecoratedHeroes")
 
 
+def test_the_christmas_event_has_its_own_switch_on_by_default():
+    """Owner request 2026-12-24: the player chooses whether the bot handles the event. It asks
+    nothing of the other event switches."""
+    group = GROUPS_BY_ID["daily_rewards"]
+    assert group.keys.index("EventChristmas") == group.keys.index("Events") + 1
+    assert OPTIONS["EventChristmas"].kind == "switch"
+    assert Settings().flag("EventChristmas")
+    model = settings(Events=0, EventDecoratedHeroes=0, EventDecoratedHeroesAuto=0)
+    assert enabled(model, "daily_rewards", "EventChristmas")
+    model.set("EventDecoratedHeroesAuto", "1")
+    assert enabled(model, "daily_rewards", "EventChristmas")
+
+
 def test_guild_and_campaign_dependencies_do_not_erase_children():
     model = settings(NoGuild=1, Chaos=1, ChaosBooks=1, MapMissions=1, Campaign=1, Liberation=0)
     before = dict(model.values)

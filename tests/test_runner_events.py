@@ -167,9 +167,22 @@ def test_switch_off_no_second_events_step(cycle):
     r, g, steps = cycle(reset=True, cards=("basic",))
     g.settings.set("EventDecoratedHeroes", "0")
     g.settings.set("Events", "0")
+    g.settings.set("EventChristmas", "0")
     r._cycle()
     assert "Events" not in _names(steps)
     assert _names(steps)[:2] == ["Daily shop", "Mail"]
+
+
+def test_the_christmas_switch_alone_runs_the_events_step(cycle):
+    """On by default: its gift is opened with every other event switch off. Not run again
+    after the reset: the gift waits for the next cycle, no limit depends on it."""
+    r, g, steps = cycle(reset=True, cards=("basic",))
+    g.settings.set("EventDecoratedHeroes", "0")
+    g.settings.set("Events", "0")
+    r._cycle()
+    assert _names(steps)[:3] == ["Events", "Daily shop", "Mail"]
+    assert _names(steps).count("Events") == 1
+    assert g.openings == 0  # no bell: the list stays closed
 
 
 def _auto_alone(g):

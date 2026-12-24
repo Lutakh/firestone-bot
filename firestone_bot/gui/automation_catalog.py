@@ -37,9 +37,10 @@ AUTOMATIONS: tuple[AutomationGroup, ...] = (
         category="Collect",
         context="Main screen",
         summary="Claim available event, battle pass, quest, daily check-in and free shop rewards, "
-        "and complete the Decorated Heroes event challenges.",
+        "open the Christmas event's gifts and complete the Decorated Heroes event challenges.",
         keys=(
             "Events",
+            "EventChristmas",
             "EventDecoratedHeroesAuto",
             "EventDecoratedHeroes",
             "BattlePass",

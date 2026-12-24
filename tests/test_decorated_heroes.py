@@ -8,6 +8,7 @@ import pytest
 
 from firestone_bot import daily
 from firestone_bot.features import claim_events, decorated_heroes
+from firestone_bot.platform.types import Rect
 from firestone_bot.settings import Settings
 from firestone_bot.vision import atlas
 
@@ -148,7 +149,7 @@ STRIPS = {  # bands across a card slot, captured on the owner's list 2026-09-28
     for name in ("active-dh", "upcoming-card", "upcoming-header", "empty")
 }
 # card kinds whose tap opens a page over the list
-PAGES = ("dh", "basic", "unknown", "unrecognised")
+PAGES = ("dh", "basic", "unknown", "unrecognised", "misread")
 DULL = {"upcoming": "upcoming-card", "header": "upcoming-header"}  # drawn without colour
 
 
@@ -157,7 +158,8 @@ class FakeEvents:
     basic event. Card kinds: "dh"; "basic" (its page closes with EVENTS_PAGE_CLOSE, whose X
     ring it shows); "unknown" (a page nothing here closes); "unrecognised" (a page no probe
     recognises that EVENTS_PAGE_CLOSE closes, as a Decorated Heroes page that is_page misses
-    might); "none" (drawn in colour, opens nothing); "upcoming" (grey, opens nothing);
+    might); "misread" (that page showing the basic events' X ring too, not closed there);
+    "none" (drawn in colour, opens nothing); "upcoming" (grey, opens nothing);
     "header" (the "Upcoming events" band). Slots past the cards show the empty list.
     `later_cards`: the list from its second opening on; `list_ok=False`: it never shows;
     `dh_slow`: reads of the event page's X that miss before the page is there; `scrolled`:
@@ -214,6 +216,14 @@ class FakeEvents:
         self.page = None
         return self.list_ok
 
+    def now(self):
+        return self.slept / 1000
+
+    def client_image(self):
+        """Nothing readable: no page here has an X or a picture to read by its look (those
+        are in tests/event_screens.py)."""
+        return np.zeros((252, 480, 3), np.uint8), Rect(0, 0, 480, 252)
+
     def _kind(self):
         return None if self.page is None else self.cards[self.page]
 
@@ -230,7 +240,7 @@ class FakeEvents:
             return self._list_shown()
         kind = self._kind()
         if probe == atlas.EVENTS_PAGE_CLOSE_X:
-            return kind == "basic"
+            return kind in ("basic", "misread")
         if kind != "dh":
             return False
         if probe == atlas.DH_PAGE_CLOSE_X and self.dh_slow:
@@ -285,6 +295,11 @@ class FakeEvents:
         elif point == atlas.EVENTS_LIST_CLOSE and self.page is None:
             self.list_open = False
 
+    def tap_screen(self, x, y, settle_ms=1000):
+        """A page's X read by its look (event_pages._x_on_screen, patched by the test): it
+        leaves any page."""
+        self.page = None
+
     def status(self, text):
         self.lines.append(text)
 
@@ -294,7 +309,7 @@ class FakeEvents:
     def toast(self, *a):
         pass
 
-    def save_diagnostic(self, name):
+    def save_diagnostic(self, name, block=1):
         self.captures.append(name)
 
     def card_taps(self):

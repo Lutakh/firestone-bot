@@ -726,14 +726,20 @@ class Game:
     def tap_xy(self, x: int, y: int, settle_ms: float = 1500, anchor=None) -> None:
         self.tap(Point(x, y, anchor), settle_ms)
 
-    def tap_screen(self, sx: int, sy: int, settle_ms: float = 1000) -> None:
-        """tap() on a screen pixel (a PixelSearch hit)."""
+    def tap_screen(
+        self, sx: int, sy: int, settle_ms: float = 1000, hold: Callable[[], bool] | None = None
+    ) -> bool:
+        """tap() on a screen pixel (a PixelSearch hit), with its `hold`."""
         self.move_screen(sx, sy)
         self.hover()
+        if hold is not None and hold():
+            self._trace("tap held")
+            return False
         before = self._thumbnail() if self.fast() and settle_ms else None
         self.click()
         if settle_ms:
             self.wait_change(settle_ms, before)
+        return True
 
     # -- vision -----------------------------------------------------------------------------
     def search(self, p: Probe, variation: int | None = None) -> Hit | None:

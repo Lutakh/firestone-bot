@@ -187,6 +187,16 @@ def _title(img: np.ndarray) -> bool:
     return bool(crop.size) and title_mask(crop).mean() >= TITLE_SHARE
 
 
+def reward_ok(img: np.ndarray) -> Box | None:
+    """The green OK of a "Here are your rewards!" pop-up on a client capture (BGR), client px.
+    The mails' and the Christmas gifts' have the same one, not at the same place. A green button
+    priced in gems is no OK."""
+    h, w = img.shape[:2]
+    s = close_x.canvas_origin(w, h)[2]
+    oks = [b for b in _boxes(img, OK_AREA, green_mask, OK_SIZE, s) if not _gem(img, b)]
+    return max(oks, key=lambda b: b.w * b.h) if oks else None
+
+
 def read(img: np.ndarray, origin: tuple[int, int] = (0, 0)) -> Mailbox:
     """The mailbox on a capture of the whole client (BGR), boxes in screen px (`origin`: the
     client's top-left corner on the screen)."""
@@ -198,7 +208,6 @@ def read(img: np.ndarray, origin: tuple[int, int] = (0, 0)) -> Mailbox:
     claims = [b for b in _boxes(img, CLAIM_AREA, green_mask, CLAIM_SIZE, s) if not _gem(img, b)]
     greys = _boxes(img, CLAIM_AREA, grey_mask, CLAIM_SIZE, s)
     bins = _boxes(img, BIN_AREA, red_mask, BIN_SIZE, s, solid=0.3)
-    oks = [b for b in _boxes(img, OK_AREA, green_mask, OK_SIZE, s) if not _gem(img, b)]
     marks = []
     waiting = False
     for m in _boxes(img, MARK_AREA, mark_mask, MARK_SIZE, s, solid=0):
@@ -223,7 +232,7 @@ def read(img: np.ndarray, origin: tuple[int, int] = (0, 0)) -> Mailbox:
         claim=moved(max(claims, key=lambda b: b.w * b.h)) if claims else None,
         claimed=bool(greys) and not claims,
         bin=moved(max(bins, key=lambda b: b.w * b.h)) if bins else None,
-        ok=moved(max(oks, key=lambda b: b.w * b.h)) if oks and close is None else None,
+        ok=moved(reward_ok(img)) if close is None else None,
         marks=tuple(moved(m) for m in sorted(marks, key=lambda b: b.y1)),
         waiting=waiting and close is not None,
         selected=close is not None and _selected(img),

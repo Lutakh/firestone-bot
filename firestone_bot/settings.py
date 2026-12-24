@@ -173,6 +173,9 @@ EXTRA_SETTINGS: dict[str, tuple[str, str]] = {
     # the bot turns EventDecoratedHeroes on when the event starts (owner request 2026-09-29,
     # features/event_watch.py); default OFF: the user turns the event switch on by hand
     "EventDecoratedHeroesAuto": ("PythonOptions", "0"),
+    # the Christmas event's free gift of the day (owner request 2026-12-24, features/
+    # christmas_event.py): the bot finds the event by itself and nothing is spent, default ON
+    "EventChristmas": ("PythonOptions", "1"),
     "EnlightenCountDaily": ("CommonOptions", "0"),  # guardian enlightenments since the reset
     # Guardian enlightenment automation (owner request 2026-09-28, see daily.py): default OFF,
     # it spends a currency. The three limits combine, the strictest wins (0 = no limit/none).

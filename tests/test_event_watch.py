@@ -13,7 +13,7 @@ import numpy as np
 import pytest
 
 from firestone_bot import daily
-from firestone_bot.features import claim_events, event_watch
+from firestone_bot.features import claim_events, event_pages, event_watch
 from firestone_bot.settings import Settings
 from firestone_bot.vision import atlas
 from tests.test_decorated_heroes import FakeEvents, patch_events
@@ -224,6 +224,20 @@ def test_a_page_not_recognised_gives_no_verdict_even_when_it_closes(watch):
         "event's nor another event's)"
     ) in g.lines
     assert "Decorated Heroes: no verdict from the events list, the switch stays on" in g.lines
+
+
+def test_the_event_page_taken_for_another_events_gives_no_verdict(watch, monkeypatch):
+    """The event's page where is_page misses it and the basic events' X ring reads: that X does
+    not close it, so the list does not come back. Its own X, read by its look since 2026-12-24
+    (event_pages), would bring it back: the page would count as another event's, twice, and the
+    switch would go off in the middle of the event."""
+    monkeypatch.setattr(event_pages, "_x_on_screen", lambda g: (1, 1) if g._kind() else None)
+    monkeypatch.setattr(event_pages, "_is_list_x", lambda g, spot: False)
+    g = watch(cards=("misread", "basic"))
+    claim_events.claim_events(g)
+    assert g.openings == 1 and g.card_taps() == [0]
+    assert _stays_on(g)
+    assert g.captures == ["events-unknown-card-1.png"]
 
 
 def test_a_card_that_opens_nothing_gives_no_verdict(watch):
@@ -490,7 +504,7 @@ def test_auto_alone_leaves_the_basic_events_bell_alone(watch):
     lit bell of the unclaimed basic events does not open the list at every cycle (review
     2026-09-29); the start looks find the event."""
     g = watch(
-        settings={"EventDecoratedHeroes": "0", "Events": "0", "EventDecoratedHeroesAuto": "1"},
+        settings={**AUTO, "Events": "0", "EventChristmas": "0"},
         bells=(0,),
         cards=("basic",),
     )

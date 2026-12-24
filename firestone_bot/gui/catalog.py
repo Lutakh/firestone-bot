@@ -170,6 +170,17 @@ OPTIONS: dict[str, Option] = {
     "Events": Option(
         "Claim basic events", "Collects the event rewards shown on the main screen.", "switch"
     ),
+    "EventChristmas": Option(
+        "Christmas event: open the daily gift",
+        "While the game's Christmas event runs (Frostfire Festival, in December), the bot opens "
+        "its free gift of the day; its paid offers are never touched. The bot finds the event in "
+        "the events list by itself: nothing to turn on when it starts or off when it ends (with "
+        "'Claim basic events' off, it opens the list for that a few times a day, all year, while "
+        "an event has a bell). Off: the event is left to you. Yours to do in any case, before "
+        "they end: the avatar for gifts opened on 7 different days ('Milestone' on the event's "
+        "page), and the Winter festival's candies to exchange.",
+        "switch",
+    ),
     "EventDecoratedHeroesAuto": Option(
         "Turn Decorated Heroes on when the event starts",
         "The bot looks at the events list after each daily reset and every 3 h, and turns the "

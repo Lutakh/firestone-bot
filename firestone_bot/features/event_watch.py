@@ -22,11 +22,11 @@ Wrong verdicts do not cost the same: a false "gone" in the middle of the event l
 user's event progress, a missed one only keeps today's behaviour. So the switch is turned
 off only when two looks, on two separate openings of the list, both saw the list and no
 Decorated Heroes page behind any active card, every page opened being positively another
-event's (its own X ring, atlas.EVENTS_PAGE_CLOSE_X). Anything unexpected gives no verdict and
-the switch stays on: the list not shown, a card that opens nothing, a page recognised as
-neither (a Decorated Heroes page that is_page misses on another client may close on the
-other pages' X too, review 2026-09-28), a page that does not close back to the list, more
-active events than the four modelled slots.
+event's (its own X ring, atlas.EVENTS_PAGE_CLOSE_X, or the Christmas event's picture, whose X is
+elsewhere). Anything unexpected gives no verdict and the switch stays on: the list not shown, a
+card that opens nothing, a page recognised as neither (a Decorated Heroes page that is_page
+misses on another client may close on the other pages' X too, review 2026-09-28), a page that
+does not close back to the list, more active events than the four modelled slots.
 
 When: the events step runs before the shop (the daily reset detection), the town and the
 guild, so the check runs in every cycle near the reset (LastTokenReset 23 h old or unknown,
@@ -66,7 +66,8 @@ import time
 import numpy as np
 
 from firestone_bot import daily
-from firestone_bot.features import decorated_heroes
+from firestone_bot.features import christmas_event, decorated_heroes
+from firestone_bot.features.event_pages import capture_once, close_page, list_shown
 from firestone_bot.game import Game
 from firestone_bot.settings import Settings
 from firestone_bot.state import hours_since
@@ -77,7 +78,6 @@ START_RECHECK_MS = 3 * 60 * 60 * 1000  # a look for the event's start, the switc
 NEAR_RESET_HOURS = 23  # from then on, a look at every cycle (the shop's rule)
 NO_VERDICT_LOOKS = 2  # looks without a verdict at consecutive cycles, then RECHECK_MS apart
 POLL_MS = 500
-LIST_POLLS = 8  # the list's own X ring, before any read or tap
 PAGE_POLLS = 8  # a slow event page: ~6 s with is_page's own pause
 EMPTY_READS = 4  # no active card: read again, the cards may show after the list frame
 CONFIRM_PAUSE_MS = 3000  # between the two openings of the list
@@ -89,7 +89,7 @@ TOP_NOTCHES = 20
 # background reach 64 at most; share of a card band: active 0.44, upcoming grey card 0.067.
 ACTIVE_CHROMA = 80
 ACTIVE_SHARE_MIN = 0.25
-OTHER_PAGE_POLLS = 2  # covered list + the basic page's X ring this often: not the event
+OTHER_PAGE_POLLS = 2  # covered list + another event's page this often: not the event
 
 
 def _now_ms() -> int:
@@ -120,6 +120,13 @@ def _note_no_verdict(g: Game) -> None:
 def near_reset(g: Game) -> bool:
     """23 h or more since the last detected daily reset, or none detected (shop.py)."""
     return not 0 < hours_since(g.settings.get("LastTokenReset")) < NEAR_RESET_HOURS
+
+
+def last_hour(g: Game) -> bool:
+    """The hour before the next daily reset, which ends events and what was left to claim on
+    them. Unlike near_reset, False when no reset was detected lately. Counted from the moment
+    the shop detected the last one: a bot started hours after it misses that hour once."""
+    return NEAR_RESET_HOURS <= hours_since(g.settings.get("LastTokenReset")) < 25
 
 
 def check_due(g: Game) -> bool:
@@ -170,26 +177,6 @@ def colourful_share(img: np.ndarray) -> float:
     return float((px.max(axis=2) - px.min(axis=2) > ACTIVE_CHROMA).mean())
 
 
-def _diagnostic_once(g: Game, name: str) -> None:
-    # once per game day and name: a list without a verdict is looked at again at every
-    # cycle near the reset (as claim_events._other_card_diagnostic)
-    key = f"dh_capture:{name}:{g.settings.get('LastTokenReset')}"
-    if not g.vars.get(key):
-        g.vars[key] = 1
-        g.save_diagnostic(name)
-
-
-def _list_shown(g: Game) -> bool:
-    """The events list is on screen, nothing over it (its own X ring). Count-based polls:
-    safe timing and a slow game behave the same."""
-    for i in range(LIST_POLLS):
-        if g.found(atlas.EVENTS_CLOSE_X):
-            return True
-        if i < LIST_POLLS - 1:
-            g.sleep(POLL_MS)
-    return False
-
-
 def _to_top(g: Game) -> None:
     """Wheel the list back to its top: the strips and the card taps are measured on its
     first four slots, and the game reopens the list where it was left."""
@@ -203,7 +190,7 @@ def _to_top(g: Game) -> None:
 def _active_slots(g: Game) -> list[int] | None:
     """Slots whose card is drawn in colour (an active event), the list at its top; None
     when the list is not on screen."""
-    if not _list_shown(g):
+    if not list_shown(g):
         return None
     g.wait_still()  # the list scales in
     _to_top(g)
@@ -223,8 +210,9 @@ def _active_slots(g: Game) -> list[int] | None:
 
 def _page_kind(g: Game) -> str:
     """After a tap on an active card: "dh" (the event's page), "other" (another event's
-    page, recognised by its own X ring), "unknown" (a page over the list recognised as
-    neither) or "none" (the list still shows: the tap opened nothing)."""
+    page, recognised by its own X ring), "christmas" (the Christmas event's, by its picture),
+    "unknown" (a page over the list recognised as none of them) or "none" (the list still
+    shows: the tap opened nothing)."""
     covered = 0
     for i in range(PAGE_POLLS):
         if decorated_heroes.is_page(g):
@@ -233,8 +221,11 @@ def _page_kind(g: Game) -> str:
             covered = 0
         else:
             covered += 1
-            if covered >= OTHER_PAGE_POLLS and g.found(atlas.EVENTS_PAGE_CLOSE_X):
-                return "other"
+            if covered >= OTHER_PAGE_POLLS:
+                if g.found(atlas.EVENTS_PAGE_CLOSE_X):
+                    return "other"
+                if christmas_event.is_page(g):
+                    return "christmas"
         if i < PAGE_POLLS - 1:
             g.sleep(POLL_MS)
     return "unknown" if covered else "none"
@@ -253,7 +244,7 @@ def _walk(g: Game, start: bool = False) -> bool | None:
         g.status(f"{what}: the events list is not on screen")
         return None
     for slot in active:
-        if not _list_shown(g):
+        if not list_shown(g):
             g.status(f"{what}: the events list is not on screen")
             return None
         g.tap(atlas.EVENTS_CARDS[slot])
@@ -271,14 +262,13 @@ def _walk(g: Game, start: bool = False) -> bool | None:
             return True
         if kind == "none":
             g.status(f"{what}: card {slot + 1} opened nothing")
-            _diagnostic_once(g, f"events-card-{slot + 1}-no-page.png")
+            capture_once(g, f"events-card-{slot + 1}-no-page.png")
             return None
         if kind == "unknown":
             # not the event's page as far as is_page can tell, not another event's either:
             # no verdict, whether or not the other pages' X closes it
-            _diagnostic_once(g, f"events-unknown-card-{slot + 1}.png")  # the page itself
-            g.tap(atlas.EVENTS_PAGE_CLOSE)
-            if _list_shown(g):
+            capture_once(g, f"events-unknown-card-{slot + 1}.png")  # the page itself
+            if close_page(g):
                 g.status(
                     f"{what}: card {slot + 1} opened a page that is not recognised (neither "
                     "the event's nor another event's)"
@@ -290,14 +280,18 @@ def _walk(g: Game, start: bool = False) -> bool | None:
                 )
             return None
         # another event's page: its X must bring the list back (the event's own page is
-        # not closed by it, a pop-up neither)
-        g.tap(atlas.EVENTS_PAGE_CLOSE)
-        if not _list_shown(g):
+        # not closed by the basic events' X, a pop-up neither)
+        if kind == "christmas":
+            back = close_page(g)
+        else:
+            g.tap(atlas.EVENTS_PAGE_CLOSE)
+            back = list_shown(g)
+        if not back:
             g.status(
                 f"{what}: card {slot + 1} opened a page that is not the event's and the list "
                 "did not come back"
             )
-            _diagnostic_once(g, f"events-unknown-card-{slot + 1}.png")
+            capture_once(g, f"events-unknown-card-{slot + 1}.png")
             return None
     if len(active) == len(atlas.EVENTS_CARDS):
         g.status(f"{what}: every card slot holds an active event, more may follow")

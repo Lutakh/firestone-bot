@@ -30,6 +30,10 @@ class FakeScreens:
     def changed_since(self, before):
         return before != self.frame
 
+    def close_reward(self):
+        """A Christmas gift's reward over everything (none here: test_christmas_event.py)."""
+        return False
+
     def big_close(self):
         self.taps.append("big_close")
         if self.stuck:
@@ -68,6 +72,7 @@ class FakeScreens:
 def fakes(monkeypatch):
     monkeypatch.setattr(mm, "big_close", lambda g: g.big_close())
     monkeypatch.setattr(mm, "close_chooser", lambda g: False)
+    monkeypatch.setattr(mm.christmas_event, "close_reward", lambda g: g.close_reward())
     monkeypatch.setattr(mm, "settings_open", lambda g: g.settings_up)
 
     def find_blobs(g, area, color=None, variation=0, **kw):

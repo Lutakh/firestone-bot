@@ -10,6 +10,7 @@ The loop is unbounded in AHK; `SafetyCap` (Python-only setting, default 0 = off)
 
 from __future__ import annotations
 
+from firestone_bot.features import christmas_event
 from firestone_bot.features.big_close import big_close
 from firestone_bot.game import Game
 from firestone_bot.vision import atlas, blobs
@@ -125,7 +126,11 @@ def main_menu(g: Game) -> bool:
         if g.found(atlas.MM_RATE_POPUP):
             _close_rate_popup(g)
         before = g._thumbnail()
-        big_close(g)
+        # a Christmas gift's reward left open has no X, only its OK is known to close it: the
+        # bot ran blind over it, cycle after cycle (review 2026-12-24). Looked for from the
+        # second close on, a cap of 1 having no second one
+        if not ((closes or cap == 1) and christmas_event.close_reward(g)):
+            big_close(g)
         closes += 1
         if not g.changed_since(before):
             stalls += 1

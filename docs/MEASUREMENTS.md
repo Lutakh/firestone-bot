@@ -1346,3 +1346,60 @@ squads, a silver mission), client px, panel width W 1104 as read:
   button pressed in both layouts, so a price the reader misses costs nothing; the in-progress
   popup's paid Speed up changed its look with a game update once (2026-10-22), and three users'
   missions were completed with gems.
+
+## 2026-12-24 — the events list and the Christmas events' pages (Epic, the owner's PC, 13 client shapes)
+
+Client px at 1920x1009 (logical y = client y + 31), the owner's bot stopped; the captures are in
+captures/xmas-20261224 (not committed), reduced crops of them in tests/fixtures/christmas-dec24.npz.
+Twelve other shapes by resizing the window with the page open: 1280x720, 1600x900, 1600x1000,
+1500x1000, 1280x960, 1250x1000, 1000x1000, 1920x960, 1920x914, 1920x810, 1920x720, 1920x540.
+
+- Events list: panel 415..1505 x 35..1000, X at (1489,47); active cards 473..1445 wide, at y
+  262..415, 434..587 and 605..760, their bells at (1434, card top + 19); the "Upcoming events"
+  header at y 819, then the grey cards. Three events were active: Frostfire Festival (until
+  2026-12-25 10:00), World domination (2026-12-26 10:00), Winter festival (2027-01-01 10:00).
+- The X of the pages: World domination (1715,93), Winter festival (1721,79), Decorated Heroes
+  (1785,75, measured in September), Frostfire Festival (1846,52), 79 and 56 canvas px from the
+  window's right and top edges at every shape. The bot tapped (1715,93) on all but Decorated
+  Heroes: it misses the Frostfire X at every shape, the page stayed open, main_menu closed it
+  later and the cards after it were not visited (World domination's finished challenge was still
+  to claim on 2026-12-24; "card 1 opened a page that is not the event's and the list did not come
+  back" in the owner's log). `close_x.top_right` reads the X of the Frostfire and Winter pages at
+  the 13 shapes, and World domination's at 1920x1009; the dimmed X under a pop-up does not read.
+- Between the list and a page, both ways, the game shows the main screen: from about 0.12 s after
+  the tap to 0.2..0.5 s on this PC. Neither the list's X nor a page's reads on those frames.
+- Frostfire Festival ("From December 10 to 25", 15 gifts, a free one each day): a cabin. The scene
+  is centred within 0.7 px at the 13 shapes, the Milestone medallion is left-centre.
+  - Six patches of it (atlas.XMAS_SCENE): at most 2.7 levels from their colour on the page at the
+    13 shapes, with or without a gift chosen; 32..39 on the page dimmed under a pop-up, 34 on the
+    Winter market, 53 or more on the list. On 585 older captures of other screens, 167 have a
+    patch within 24 levels by chance, 5 have two (the chaos rift shop, the end of an arena
+    battle), none more.
+  - A gift that can be opened has a gold outline (its middle 0x94650F) that pulses: about 3 s from
+    one full glow to the next, gone for about 0.45 s in between. Share of the outline read in gold,
+    best gift: 0.96 or more while it glows, 0.26 or less without it, from 854x480 to 3840x2160 (the
+    captures resampled); 0.24 or less on the real captures without it at the 13 shapes.
+  - Tap on a gift: it flies to the middle, green "Open" 804..1116 x 656..732 (0x0BA108) 0.5 s
+    later, the page not dimmed. Open: 1.5 s of animation, then "Here are your rewards!" (588..1332
+    x 292..717) over the dimmed page, green "OK" 916..1176 x 604..668. OK: the page 0.2 s later,
+    the outlines gone, the place of the gift empty, the card's bell out in the list.
+  - From then on Crystal's bubble says "I have 2 offers for you!" with a green "Show me" (1200..1420
+    x 308..364): two offers paid with real money ($0.99, $1.99). Not a button for the bot.
+  - Milestone: an avatar of Crystal after gifts on 7 different days; its claim was not seen.
+  - A pop-up dims the page to exactly half its light: six patches of six at half their colour
+    under the reward and the Milestone's panel, four under the offers, none on the lit page. Of
+    the other screens the chaos rift shop under "You need N more Dark rune" has three (that
+    message's X, at (1284,318), is below what `close_x.top_right` reads), the others two at most.
+    The reward has no X (its OK, read by its look, 918..1174 x 603..671); the Milestone's panel
+    has one at (1455,244), the offers at (1509,122), and neither has a green button of the OK's
+    size.
+  - The owner's gift of 2026-12-23's game day, opened at 01:35: 100 strange dust.
+- Winter festival ("Winter market"): centred. Tabs Candy exchange / Winter avatars / Candy market
+  (that one real money). The candies come by themselves during the battle (10,553 to 10,574 in 9
+  minutes, nothing clicked). Exchange, candies and limit: Mythic, Emerald and Cosmic chest 2,500
+  each (25 of each), exotic coins x500 1,250 (50), pickaxe 375 (70), strange dust x20 500 (300),
+  honor x5 1,500 (40), beer x500 1,250 (150), meteorites x150 1,500 (50), golden and cobra key
+  3,000 (25), Twilight hourglass 1,820 (25), Soul ember 1,500 (25); avatars 21,000 each. The basic
+  events' reads (bell of the Challenges tab, the three Claims) find nothing on its Candy exchange
+  tab at the 13 shapes, nor on its two other tabs at 1920x1009: the basic claim cannot exchange
+  anything.

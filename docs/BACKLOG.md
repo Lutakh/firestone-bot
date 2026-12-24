@@ -461,11 +461,26 @@
   the event's end (~2026-10-02 10:00): does the card leave the active part of the list at
   once (a claim period that keeps it active would keep the switch on), and does the first
   cycle after the reset log two looks and "switch turned off" (`decorated-heroes-gone.png`)?
-  `EVENTS_PAGE_CLOSE_X` (basic event page) was measured on diagnostics only and now decides
-  that a page is another event's: if it misses live, a basic event active after the end keeps
-  the switch on (no verdict). The wheel back to the list's top (`TOP_NOTCHES`) is not measured
+  `EVENTS_PAGE_CLOSE_X` (basic event page) decides that a page is another event's (read on World
+  domination's and the Winter festival's on 2026-12-24): should it miss one, a basic event active
+  after the end keeps the switch on (no verdict). The wheel back to the list's top (`TOP_NOTCHES`) is not measured
   (the list held 3 cards and did not scroll); only 4 list slots are modelled (a 5th active
   event gives no verdict).
+- Christmas event (done 2026-12-24, `features/christmas_event.py`): the free gift of the day of
+  the Frostfire Festival. Not done:
+  - its "Milestone" avatar (gifts opened on 7 different days): the claim could not be seen. Its
+    bell would keep the card lit, and the card would then be looked at every 30 min (3 h with the
+    basic events off) and captured once a day (`christmas-no-gift.png`). The first player who
+    reaches it will show the panel;
+  - the Winter festival, the season's other event (until 2027-01-01): its candies are collected by
+    the game itself and lost at its end; the bot does not exchange them. What for is the player's
+    choice (chests 2,500, pickaxe 375, honor x5 1,500, avatars 21,000...), and what follows a tap
+    on an exchange button was not measured (it spends candies): to ask the owner;
+  - next December: the picture of the page, or the number of gifts, may change. A page that is not
+    recognised is left by its X like any other event's (`events-other-card-N.png`, once a day);
+  - January 2027, at the next Decorated Heroes event: check that its page's X is read by its look
+    (`event_pages.wait_page`; no capture of that page was kept). If it is not, each visit of the
+    page waits 5.5 s for nothing.
 - Guardian enlightenment automation (done 2026-09-28): `GUARDIAN_ENLIGHTEN_COST` and the
   multiplier reads were measured on the owner's 1920x1009 client only (an unreadable cost only
   loses the x5/x10/x20 tiers). Unknown: an enlightenment cap per guardian (the button would go

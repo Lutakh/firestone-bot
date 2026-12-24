@@ -19,6 +19,7 @@ from firestone_bot.features import (
     battle_pass,
     big_close,
     check_mail,
+    christmas_event,
     claim_beer,
     claim_engineer,
     claim_events,
@@ -521,8 +522,13 @@ class Runner:
             self._note_environment(g)
             self._progress_checks()
             # the Decorated Heroes auto switch alone also runs it: the events list is looked
-            # at for the event's start (event_watch)
-            if s.flag("Events") or daily.event_on(s) or event_watch.auto_on(s):
+            # at for the event's start (event_watch); so does the Christmas event's switch
+            if (
+                s.flag("Events")
+                or daily.event_on(s)
+                or event_watch.auto_on(s)
+                or christmas_event.on(s)
+            ):
                 self._step("Events", lambda: claim_events.claim_events(g))
             if s.flag("BattlePass"):
                 self._step("Battle pass", lambda: battle_pass.battle_pass(g))

@@ -40,6 +40,11 @@ def test_aliases_find_their_destination(query, destination):
     assert (result.page, result.section, result.key) == destination
 
 
+@pytest.mark.parametrize("query", ["christmas", "frostfire", "daily gift"])
+def test_the_christmas_event_is_found_by_what_the_game_calls_it(query):
+    assert "EventChristmas" in {result.key for result in search_launcher(query, limit=None)}
+
+
 def test_multiword_search_is_case_insensitive_and_requires_every_word():
     results = search_launcher("  GUARDIAN   evolve  ", limit=None)
     assert results == search_launcher("guardian evolve", limit=None)
