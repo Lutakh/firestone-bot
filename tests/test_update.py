@@ -1,9 +1,11 @@
 """Self-update: version comparison, release parsing, checksums, payload lookup, updater script."""
 
 import os
+from types import SimpleNamespace
 
 import pytest
 
+from firestone_bot import app as app_module
 from firestone_bot import update
 
 
@@ -190,3 +192,51 @@ def test_render_notes_headings_bullets_bold():
     assert ("updater", "bold") in runs
     assert runs[-1] == ("Plain line", "text")  # trailing newline runs are dropped
     assert render_notes("") == []
+
+
+@pytest.mark.parametrize("arrived", [True, False], ids=["archive there now", "still missing"])
+def test_retry_asks_github_again_when_the_release_was_read_before_its_archive(
+    monkeypatch, tmp_path, arrived
+):
+    """The macOS archive can join a release later than the others (build.yml, release-macos):
+    the release the launcher read before that has no archive for a Mac, whatever GitHub has."""
+    name = update.asset_name()
+    early = update.Release("9.9.9", "v9.9.9", "notes", {"SHA256SUMS.txt": "sums"})
+    now = update.Release("9.9.9", "v9.9.9", "notes", {"SHA256SUMS.txt": "sums", name: "archive"})
+    asked, downloaded, shown = [], [], []
+
+    def check_latest():
+        asked.append(1)
+        return now if arrived else early
+
+    def download(release, dest, progress):
+        if not release.asset_url:
+            raise update.UpdateError(f"release {release.tag} has no {name} asset")
+        downloaded.append(release)
+        return str(tmp_path / name)
+
+    monkeypatch.setattr(update, "install_target", lambda: str(tmp_path))
+    monkeypatch.setattr(update, "staging_dir", lambda target=None: str(tmp_path / "staging"))
+    monkeypatch.setattr(update, "check_latest", check_latest)
+    monkeypatch.setattr(update, "download", download)
+    monkeypatch.setattr(update, "extract", lambda archive, staging: "payload")
+    monkeypatch.setattr(
+        app_module.threading, "Thread", lambda target, **kw: SimpleNamespace(start=target)
+    )
+    app = SimpleNamespace(
+        _update={"release": early, "payload": None, "busy": False},
+        window=SimpleNamespace(
+            post_call=lambda fn: fn(), show_update=lambda text, *rest: shown.append(text)
+        ),
+        _ask_install=lambda: shown.append("ask"),
+    )
+    app_module.App._download_update(app)
+    assert asked == [1] and app._update["busy"] is False
+    if arrived:
+        assert downloaded == [now] and app._update["release"] is now
+        assert app._update["payload"] == "payload" and shown[-1] == "ask"
+        app_module.App._download_update(app)  # a complete release is not asked for again
+        assert asked == [1]
+    else:
+        assert not downloaded and app._update["payload"] is None
+        assert shown[-1] == f"Update failed: release v9.9.9 has no {name} asset"

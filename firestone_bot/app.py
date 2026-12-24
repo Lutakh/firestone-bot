@@ -749,7 +749,12 @@ class App:
         win = self.window
 
         def worker():
+            nonlocal rel
             try:
+                if not (rel.asset_url and rel.checksums_url):
+                    # read before this system's archive was there (the macOS one can join a
+                    # release later than the others): ask GitHub again
+                    rel = self._update["release"] = update.check_latest()
                 tmp = os.path.join(update.staging_dir(target), "download")
                 win.post_call(lambda: win.show_update(f"Downloading {rel.version}…", None))
 
