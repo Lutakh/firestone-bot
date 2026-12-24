@@ -13,6 +13,7 @@ from firestone_bot.settings import Settings
 from firestone_bot.vision import atlas
 from firestone_bot.vision.probes import color_rgb, pixel_search_in
 from firestone_bot.vision.viewport import Viewport
+from tests.screens import still_game
 
 GEM = (0x9D, 0x00, 0x9F)  # measured gem purple 0x9F009D (BGR)
 OFF = "('Collect finished experiments' is off)"
@@ -46,7 +47,7 @@ class FakeGame:
         self.lines = []
         self.captures = []
 
-    def region_image(self, rect):
+    def region_image(self, rect, anchor=None):
         return self.reads.pop(0) if len(self.reads) > 1 else self.reads[0]
 
     def sleep(self, ms):
@@ -81,7 +82,7 @@ class Clock(FakeGame):
     def sleep(self, ms):
         self.t += ms
 
-    def region_image(self, rect):
+    def region_image(self, rect, anchor=None):
         return [img for t, img in self.timeline if t <= self.t][-1]
 
 
@@ -303,7 +304,7 @@ class Lab(FakeGame):
         self.focused = False
         self.parked = set()  # the pointer at each read made before the first start click
         self.started = False
-        self.anchors = set()  # the anchors the probes are read at
+        self.anchors = set()  # the anchors the probes and the button bodies are read at
         self.t, self.clicked_at = 0, None
         self.too_soon = []  # reads made less than a second after a click: ms since it
 
@@ -336,8 +337,9 @@ class Lab(FakeGame):
             "in_progress": state == "paid",
         }[kind]
 
-    def region_image(self, rect):
+    def region_image(self, rect, anchor=None):
         self._read_at()
+        self.anchors.add(anchor)
         state = next(self.states[s.name] for s in atlas.ALCHEMY_SLOTS if s.button == rect)
         if state.startswith("paid"):
             return _button(True, GEM)
@@ -366,8 +368,8 @@ def _visit(monkeypatch, states, collect):
     assert lab.screens == [(atlas.TOWN_ALCHEMIST, atlas.DIALOG_CLOSE_X, 1500, True)]
     assert lab.parked == {atlas.ALCHEMY_PARK}
     assert lab.too_soon == []
-    if collect:  # with the switch on, every probe is read at its own anchor only
-        assert lab.anchors == {None}
+    # every probe and every button body read at the panel's anchor, the switch on or off
+    assert lab.anchors == {atlas.ALCHEMY_ANCHOR}
     return lab
 
 
@@ -460,7 +462,96 @@ def test_a_visit_never_touches_a_slot_the_user_does_not_run(monkeypatch, off, st
     assert lab.done_at == [] and lab.states[slot.name] == state
 
 
-# -- the panel's anchor (reviews of the switch's fix, 2026-12-16) -----------------------------
+# -- the panel's anchor (measured 2026-12-17) -------------------------------------------------
+# Where the live game draws the panel (the owner's PC, 2026-12-17, the game's window resized with
+# platform/window's set_client_size; captures in captures/alch-panel-20261217, not committed):
+# landmarks cut from the 1920x1009 capture (LANDMARKS: their centres there, logical px), scaled
+# by the canvas scale and found by normalised cross-correlation in the capture of each shape
+# (MEASURED: their centres, client px). Every one lies within 0.6 px of the centre anchor,
+# across and down.
+PANEL_AT = (0.5, 0.5)  # the measured anchor, independent of the atlas
+LANDMARKS = {
+    "info_button": (789.0, 226.0),
+    "title": (1285.0, 228.0),
+    "dust_start": (1290.0, 766.0),  # Strange Dust's green Start button, with its dust and "40"
+    "coin_start": (1637.0, 766.0),  # Exotic Coins', with its coin and "1250"
+    "total_button": (1286.0, 925.0),
+    "panel_br_corner": (1802.5, 993.5),
+}
+_M = ("info_button", "title", "dust_start", "coin_start", "total_button", "panel_br_corner")
+# fmt: off
+MEASURED = {
+    shape: dict(zip(_M, points, strict=True))
+    for shape, points in {
+        (1280, 720): [(517.8, 139.2), (871.8, 140.4), (875.5, 524.5), (1123.1, 524.5),
+                      (872.6, 637.8), (1240.7, 687.2)],
+        (1600, 900): [(647.5, 173.9), (1089.8, 175.5), (1094.4, 655.5), (1404.0, 655.5),
+                      (1091.0, 797.4), (1551.3, 858.7)],
+        (1600, 1000): [(647.5, 223.9), (1089.8, 225.5), (1094.4, 705.5), (1404.0, 705.5),
+                       (1091.0, 847.4), (1551.3, 908.7)],
+        (1500, 1000): [(606.9, 241.3), (1021.9, 242.8), (1025.9, 692.8), (1316.1, 692.8),
+                       (1022.6, 825.7), (1454.6, 883.2)],
+        (1280, 960): [(517.8, 259.2), (871.8, 260.4), (875.5, 644.5), (1123.1, 644.5),
+                      (872.6, 757.8), (1240.7, 807.2)],
+        (1250, 1000): [(505.6, 284.3), (851.5, 285.6), (855.1, 660.6), (1096.9, 660.7),
+                       (852.1, 771.5), (1212.4, 819.3)],
+        (1000, 1000): [(404.8, 327.3), (681.2, 328.5), (683.8, 628.4), (877.2, 628.4),
+                       (681.5, 717.3), (970.2, 755.2)],
+        (1920, 960): [(797.4, 185.4), (1269.4, 187.2), (1274.1, 699.2), (1604.3, 699.2),
+                      (1270.4, 850.4), (1761.4, 915.8)],
+        (1920, 914): [(805.0, 176.6), (1254.2, 178.6), (1259.1, 665.7), (1573.4, 665.7),
+                      (1255.1, 810.0), (1723.3, 871.7)],
+        (1920, 810): [(822.8, 156.5), (1220.8, 158.2), (1224.7, 590.0), (1503.2, 590.0),
+                      (1221.7, 717.7), (1636.5, 773.0)],
+        (1920, 720): [(837.8, 139.2), (1191.8, 140.4), (1195.5, 524.5), (1443.1, 524.5),
+                      (1192.6, 637.8), (1560.7, 687.2)],
+        (1920, 540): [(868.4, 104.6), (1133.9, 105.3), (1136.5, 393.6), (1322.1, 393.6),
+                      (1134.7, 478.6), (1411.5, 514.8)],
+    }.items()
+}
+# fmt: on
+
+
+@pytest.mark.parametrize("w, h", list(MEASURED))
+def test_the_live_panel_is_drawn_centred_at_every_measured_shape(w, h):
+    """Each landmark of the live panel lies within a pixel of where the centre anchor puts it,
+    and the anchors of the thirds rule, which the slots' entries had, put one of them 20 px
+    off at least at every measured shape (Exotic Coins' start 45 px at 1280x720, 189 at 1920x810
+    and 446 at 1920x540 across, 120 down at 1280x960)."""
+    vp = Viewport(Rect(0, 0, w, h))
+    off = []
+    for name, (mx, my) in MEASURED[(w, h)].items():
+        sx, sy = vp.to_screen_f(*LANDMARKS[name], PANEL_AT)
+        assert abs(sx - mx) <= 1 and abs(sy - my) <= 1, (name, round(sx, 1), round(sy, 1))
+        tx, ty = vp.to_screen_f(*LANDMARKS[name])  # the thirds rule's anchor
+        off.append(max(abs(tx - mx), abs(ty - my)))
+    assert max(off) > 20
+
+
+def test_every_slot_entry_takes_the_measured_anchor():
+    """The probes and points of every slot, and its button's body (read by _read), are at the
+    measured anchor and in their own slot's column."""
+    assert atlas.ALCHEMY_ANCHOR == PANEL_AT
+    for slot in atlas.ALCHEMY_SLOTS:
+        left, _, right, _ = BODY[slot.name]
+        for kind in KINDS:
+            p = getattr(slot, kind)
+            assert p.anchor == PANEL_AT and left < p.x1 < p.x2 < right, (slot.name, kind)
+        for p in (slot.collect, slot.start):
+            assert p.anchor == PANEL_AT and left < p.x < right, (slot.name, p)
+        assert left < slot.button[0] < slot.button[2] < right, slot.name
+
+
+@pytest.mark.parametrize("w, h", list(MEASURED))
+def test_the_slots_are_read_with_the_pointer_left_of_the_panel(w, h):
+    """A hovered button is drawn lighter: the park point stays well left of the panel's "i"
+    button, which is at its left edge, at every measured shape."""
+    vp = Viewport(Rect(0, 0, w, h))
+    p = atlas.ALCHEMY_PARK
+    x, _ = vp.to_screen_f(p.x, p.y, p.anchor)
+    assert x < MEASURED[(w, h)]["info_button"][0] - 200 * vp.rel_scale
+
+
 # Measured on the owner's capture of 2026-12-16 (1920x1009, logical px): the part of an idle
 # slot's '?' marker inside Strange Dust's probe (13 x 10 px; Exotic Coins', inside its own
 # probe, 14 x 8), its green button's body (216 x 49 px), the slots 347 px apart (Dragon
@@ -476,91 +567,57 @@ BODY = {
     "Exotic Coins": (1528, 739, 1743, 787),
 }
 YELLOW, GREEN = (0x00, 0xC7, 0xFF), (0x08, 0xA0, 0x0A)  # BGR of 0xFFC700 and GREEN_BUTTON
-PANELS = {
-    "centred": atlas.ANCHOR_CENTER,
-    "right": (atlas.RIGHT, atlas.CENTER),
-    "top": (atlas.CENTER, atlas.TOP),
-    "top-right": (atlas.RIGHT, atlas.TOP),
-    "bottom": (atlas.CENTER, atlas.BOTTOM),
-    "bottom-right": (atlas.RIGHT, atlas.BOTTOM),
-}
-# The rows part on clients taller than 16:9 only, each from the next by (h - 0.5625 w) / 2
-# client px; the columns part at every shape but the 1920:1009 one, on clients wider than 16:9
-# by 0.5 (1009 w / h - 1920) logical px.
-SHAPES = [
-    (1920, 1009),
-    (1920, 1080),
-    (1280, 720),
-    (2560, 1440),
-    (1366, 697),
-    (1920, 1032),
-    (2560, 1302),
-    (1920, 1050),
-    (1600, 1000),  # the rows 56 px apart: only the bottom read finds a bottom panel's dot
-    (1920, 1100),  # 9 px apart: a read a row below misses Dragon Blood's and Exotic Coins' dots
-    (1440, 829),  # 1440x900, the window maximised: 12 px apart, more than the dot's height
-    (1680, 979),  # 1680x1050, maximised: 18 px apart
-    (2560, 1529),  # 2560x1600, maximised: 31 px apart, the top and bottom reads both off the dot
-    (2880, 1369),  # 2880x1440 (2:1), maximised: a green read at the right falls past the button
-    (2432, 1080),  # the columns 176 px apart: a read at the left would fall on a neighbour's dot
-]
+# The bench draws the panel at the measured anchor: at the measured shapes and at those of the
+# reviews of the switch's fix. 16:9, where the thirds rule's columns were 63 logical px off;
+# clients taller than 16:9 (the maximised windows of 16:10 screens among them), where its rows
+# were off too; 2880x1369 and 1920x920, where the green read fell past the button while the
+# start point stayed on it; 2432x1080, its columns 176 px off; 21:9 screens, full screen
+# (3440x1440, 3840x1600) and maximised (2560x1009, 3440x1369), where Strange Dust's start point
+# fell on Exotic Coins' button.
+# fmt: off
+SHAPES = sorted(set(MEASURED) | {
+    (1920, 1009), (1920, 1080), (2560, 1440), (1366, 697), (1920, 1032), (2560, 1302),
+    (1920, 1050), (1920, 1100), (1920, 1129), (1440, 829), (1680, 979), (2560, 1529),
+    (1280, 1024), (2880, 1369), (2432, 1080), (1920, 920), (3440, 1440), (3840, 1600),
+    (2560, 1009), (3440, 1369),
+})
+# fmt: on
 
 
-def _drawn_apart(w: int, h: int) -> list[str]:
-    """The panels drawn apart at a w x h client. On clients as wide as 16:9 or wider the rows
-    are one place: a panel at the top or the bottom is drawn as the centred one, one at the
-    top-right or the bottom-right as the right one; at the 1920:1009 shape all six alike."""
-    if h * 16 > w * 9:
-        return list(PANELS)
-    return ["centred"] if (w, h) == (1920, 1009) else ["centred", "right"]
-
-
-CASES = [(w, h, p) for w, h in SHAPES for p in _drawn_apart(w, h)]
-IDS = [f"{w}x{h}-{p}" for w, h, p in CASES]
-
-
-def _boxes(vp: Viewport, anchor, complete=()):
-    """Where the panel at `anchor` draws each slot's green button and the marker's dot of each
-    idle one (the slots named in `complete` show none): (client rect, BGR)."""
+def _boxes(vp: Viewport, complete=()):
+    """Where the panel draws each slot's green button and the marker's dot of each idle one
+    (the slots named in `complete` show none): (client rect, BGR)."""
     out = []
     for name, body in BODY.items():
         boxes = [(body, GREEN)] + ([] if name in complete else [(DOT[name], YELLOW)])
         for (x1, y1, x2, y2), bgr in boxes:
-            sx1, sy1 = vp.to_screen_f(x1, y1, anchor)
-            sx2, sy2 = vp.to_screen_f(x2 + 1, y2 + 1, anchor)
+            sx1, sy1 = vp.to_screen_f(x1, y1, PANEL_AT)
+            sx2, sy2 = vp.to_screen_f(x2 + 1, y2 + 1, PANEL_AT)
             out.append(((round(sx1), round(sy1), round(sx2), round(sy2)), bgr))
     return out
 
 
-def _panel(w: int, h: int, anchor, complete=()):
-    """A w x h client showing the three slots, the whole panel at `anchor` (see _boxes)."""
+def _panel(w: int, h: int, complete=()):
+    """A w x h client showing the three slots (see _boxes)."""
     vp = Viewport(Rect(0, 0, w, h))
     img = np.zeros((h, w, 3), dtype=np.uint8)
     img[:, :] = (200, 93, 102)  # the panel's blue
-    for (x1, y1, x2, y2), bgr in _boxes(vp, anchor, complete):
+    for (x1, y1, x2, y2), bgr in _boxes(vp, complete):
         img[y1:y2, x1:x2] = bgr
     return img, vp
 
 
-@pytest.mark.parametrize("w, h", SHAPES)
-def test_the_bench_leaves_out_only_panels_drawn_as_a_kept_one(w, h):
-    """Each panel left out of the bench at a shape is drawn there box for box as a kept one."""
-    vp = Viewport(Rect(0, 0, w, h))
-    kept = [_boxes(vp, PANELS[p]) for p in _drawn_apart(w, h)]
-    assert all(_boxes(vp, PANELS[p]) in kept for p in PANELS)
-
-
 class Screen(FakeGame):
     """_start's reads made on a drawn client as Game makes them: probes by Viewport and
-    pixel_search_in, the button by its corners' own anchors."""
+    pixel_search_in, a button's body by its corners at the anchor it is read at."""
 
-    def __init__(self, img, vp):
-        super().__init__([img], collect=False)
+    def __init__(self, img, vp, collect=False):
+        super().__init__([img], collect=collect)
         self.img, self.vp = img, vp
 
-    def region_image(self, rect):
-        x1, y1 = self.vp.to_screen(rect[0], rect[1])
-        x2, y2 = self.vp.to_screen(rect[2], rect[3])
+    def region_image(self, rect, anchor=None):
+        x1, y1 = self.vp.to_screen(rect[0], rect[1], anchor)
+        x2, y2 = self.vp.to_screen(rect[2], rect[3], anchor)
         return self.img[y1:y2, x1:x2].copy()
 
     def found(self, probe):
@@ -570,49 +627,122 @@ class Screen(FakeGame):
         return pixel_search_in(self.img, client, rect, probe.color, var) is not None
 
 
-@pytest.mark.parametrize("w, h, panel", CASES, ids=IDS)
-def test_an_idle_slot_is_started_with_collect_off_wherever_the_panel_is_anchored(w, h, panel):
-    """The thirds rule anchors the slots' entries apart; read at its own anchor, the marker of
-    an idle slot missed off the 1920:1009 shape while its wide green button still read, and the
-    switch off left the slot unstarted (Strange Dust and Exotic Coins at 16:9 with the panel
-    centred, every slot at 1440x829 with the panel at the top). It is read wherever the panel's
-    anchor may put it, and so is the green button, which reads in every case: the marker
-    decides."""
-    img, vp = _panel(w, h, PANELS[panel])
+def _in_button(vp, slot, point):
+    """A click on `point` lands inside the slot's own button (all three are drawn alike: the
+    colour under the click would not tell a neighbour's)."""
+    x1, y1, x2, y2 = BODY[slot.name]
+    left, top = vp.to_screen_f(x1, y1, PANEL_AT)
+    right, bottom = vp.to_screen_f(x2 + 1, y2 + 1, PANEL_AT)
+    sx, sy = vp.to_screen(point.x, point.y, point.anchor)
+    return left <= sx < right and top <= sy < bottom
+
+
+@pytest.mark.parametrize("w, h", SHAPES)
+def test_an_idle_slot_is_started_with_collect_off_at_every_shape(w, h):
+    """Read at the panel's anchor, an idle slot's marker and green Start button read at every
+    shape, and the start click lands on that slot's button. (At the thirds rule's anchors the
+    marker missed an idle Strange Dust or Exotic Coins slot at 16:9 and at 1440x829 while the
+    green button still read, and the switch off left them unstarted.)"""
+    img, vp = _panel(w, h)
     for slot in atlas.ALCHEMY_SLOTS:
         g = Screen(img, vp)
-        assert alchemist._green(g, slot), slot.name
+        assert alchemist._idle(g, slot) and alchemist._green(g, slot), slot.name
+        assert _in_button(vp, slot, slot.start) and _in_button(vp, slot, slot.collect), slot.name
         alchemist._start(g, slot, collect=False)
         assert g.clicks == [slot.start], (slot.name, g.lines[-1])
 
 
-@pytest.mark.parametrize("w, h, panel", CASES, ids=IDS)
-def test_a_complete_slot_is_left_with_collect_off_next_to_idle_ones(w, h, panel):
-    """A complete slot, its green button read and no marker read at any of the six places
-    (its neighbours' are 347 px away; at 2432x1080 a read at the left anchor would fall on one),
-    is left as is; the idle slots beside it are started."""
+@pytest.mark.parametrize("w, h", SHAPES)
+def test_a_complete_slot_is_left_with_collect_off_next_to_idle_ones(w, h):
+    """A complete slot, its green button read and no marker read (its neighbours' are 347 px
+    away), is left as is; the idle slots beside it are started. (At the thirds rule's anchors
+    a complete Strange Dust or Exotic Coins slot's green read fell past its button at 2880x1369
+    and 1920x920 while the start point stayed on it, and the start click collected it.)"""
     for done in atlas.ALCHEMY_SLOTS:
-        img, vp = _panel(w, h, PANELS[panel], complete={done.name})
+        img, vp = _panel(w, h, complete={done.name})
         for slot in atlas.ALCHEMY_SLOTS:
             g = Screen(img, vp)
             alchemist._start(g, slot, collect=False)
             if slot is done:
+                assert alchemist._green(g, slot), slot.name
                 assert g.clicks == [] and "complete, left as is" in g.lines[-1], slot.name
             else:
                 assert g.clicks == [slot.start], (done.name, slot.name, g.lines[-1])
 
 
-@pytest.mark.parametrize("w, h", [(2880, 1369), (1920, 920)])
-def test_a_complete_slot_is_left_where_its_own_green_read_falls_past_the_button(w, h):
-    """The panel centred across, on clients a little wider than 2:1: Strange Dust's and Exotic
-    Coins' green button read at its own anchor (the right) falls past the button while the
-    start point, nearer the button's middle, stays on it, and the start click collected the
-    experiment with the switch off (third review of the switch's fix, 2026-12-16). The button
-    is read at the marker's six places. (A panel at the top or the bottom is drawn alike.)"""
-    for done in atlas.ALCHEMY_SLOTS[1:]:
-        img, vp = _panel(w, h, PANELS["centred"], complete={done.name})
-        g = Screen(img, vp)
-        sx, sy = vp.to_screen(done.start.x, done.start.y, done.start.anchor)
-        assert tuple(img[sy, sx]) == GREEN and not g.found(done.complete), done.name
-        alchemist._start(g, done, collect=False)
-        assert g.clicks == [] and "complete, left as is" in g.lines[-1], done.name
+# Fixture alchemy-panel-shapes-dec17.npz: the live panel (the owner's PC, 2026-12-17: Dragon
+# Blood running, its speed-up costing gems; Strange Dust and Exotic Coins idle) at 1920x1009,
+# 32:9 (1920x540), 21:9 (1920x810), 4:3 (1280x960) and 1:1 (1000x1000): each slot's marker box
+# and button box (its button's body, probes and points, 6 logical px around them), cut at the
+# measured anchor from the captures of MEASURED (key "<w>x<h>_<dragon|strange|exotic>_<marker|
+# button>"); "<key>_at" = (x, y, client w, client h) of the crop's top-left corner.
+LIVE = np.load(Path(__file__).parent / "fixtures" / "alchemy-panel-shapes-dec17.npz")
+LIVE_SHAPES = [(1920, 1009), (1920, 540), (1920, 810), (1280, 960), (1000, 1000)]
+
+
+def _live(w: int, h: int):
+    """The live crops pasted at their places on a client of the panel's blue."""
+    img = np.zeros((h, w, 3), np.uint8)
+    img[:, :] = (200, 93, 102)
+    for slot in atlas.ALCHEMY_SLOTS:
+        for part in ("marker", "button"):
+            key = f"{w}x{h}_{alchemist._key(slot)}_{part}"
+            x, y, cw, ch = (int(v) for v in LIVE[key + "_at"])
+            assert (cw, ch) == (w, h)
+            crop = LIVE[key]
+            img[y : y + crop.shape[0], x : x + crop.shape[1]] = crop
+    return img, Viewport(Rect(0, 0, w, h))
+
+
+def _button_box(img, vp, slot, idle):
+    """The live button's extent around the slot's start point: its green body (an idle slot's
+    Start) or its orange one (a running slot's Speed up), client px."""
+    key = f"{vp.client.w}x{vp.client.h}_{alchemist._key(slot)}_button"
+    x, y, _, _ = (int(v) for v in LIVE[key + "_at"])
+    crop = LIVE[key].astype(int)
+    b, g, r = crop[..., 0], crop[..., 1], crop[..., 2]
+    body = (g > 120) & (g > r + 60) & (g > b + 60) if idle else (r > 200) & (g > 100) & (b < 120)
+    ys, xs = np.nonzero(body)
+    return x + xs.min(), y + ys.min(), x + xs.max(), y + ys.max()
+
+
+@pytest.mark.parametrize("collect", [True, False])
+@pytest.mark.parametrize("w, h", LIVE_SHAPES)
+def test_the_live_panel_is_read_and_clicked_at_other_shapes(w, h, collect):
+    """On the live panel at 32:9, 21:9, 4:3 and 1:1 as at 1920x1009, the idle slots read their
+    marker and their green Start button, no Speed up and no brown timer, and are started by a
+    click inside their button; the running Dragon Blood reads none of the idle slot's signs,
+    its speed-up reads paid and it is not clicked, the switch on or off."""
+    img, vp = _live(w, h)
+    for slot in atlas.ALCHEMY_SLOTS:
+        idle = slot is not atlas.ALCHEMY_SLOTS[0]
+        g = Screen(img, vp, collect)
+        assert alchemist._idle(g, slot) == idle and alchemist._green(g, slot) == idle, slot.name
+        assert g.found(slot.in_progress) == (not idle), slot.name
+        assert button_look(alchemist._read(g, slot)) == (OTHER if idle else PAID), slot.name
+        x1, y1, x2, y2 = _button_box(img, vp, slot, idle)
+        for p in (slot.start, slot.collect):
+            sx, sy = vp.to_screen(p.x, p.y, p.anchor)
+            assert x1 + 2 <= sx <= x2 - 2 and y1 + 2 <= sy <= y2 - 2, (slot.name, p)
+        alchemist._start(g, slot, collect)
+        if idle:
+            assert g.clicks == [slot.start], (slot.name, g.lines[-1])
+        else:
+            assert g.clicks == [] and "its speed-up costs gems" in g.lines[-1], slot.name
+
+
+@pytest.mark.parametrize("w, h", LIVE_SHAPES)
+def test_the_game_carries_the_panels_anchor_to_its_reads_and_its_mouse(monkeypatch, w, h):
+    """The same live panel through the real Game (Screen above redoes its reads): each entry's
+    anchor reaches the captures (Game.search, Game.region_image) and the mouse (Game.move_to)."""
+    img, vp = _live(w, h)
+    g, moves = still_game(monkeypatch, img)
+    for slot in atlas.ALCHEMY_SLOTS:
+        idle = slot is not atlas.ALCHEMY_SLOTS[0]
+        assert alchemist._idle(g, slot) == idle and alchemist._green(g, slot) == idle, slot.name
+        assert button_look(alchemist._read(g, slot)) == (OTHER if idle else PAID), slot.name
+        x1, y1, x2, y2 = _button_box(img, vp, slot, idle)
+        for p in (slot.start, slot.collect):
+            g.move_to(p)
+            sx, sy = moves[-1]
+            assert x1 + 2 <= sx <= x2 - 2 and y1 + 2 <= sy <= y2 - 2, (slot.name, p)

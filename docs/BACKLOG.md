@@ -64,12 +64,21 @@
      16:10, 4:3, 21:9, and every daily counter then freezes; add a time-based fallback);
      chaos rift entry (CHAOS_DOT / CHAOS_OPEN right-anchored on the centred guild map: 63 px
      off at 16:9, chaos hits and rift books silently never happen at 1920x1080); chests
-     (new-style row and bag grid at 16:10 / 4:3); town buildings (six anchors on one
-     picture); battle pass, quests and settings close (BP_CLOSE, NS_OPTIONS_CLOSE miss at
-     16:9; game 9.1.3a's quest reward popup stops the quests loop at any shape); search
-     helpers called without an anchor (per-corner stretch, then a thirds-rule click).
-  3. Alchemist, game start button, new-style columns, daily missions, guardian, oracle,
-     personal tree (blind clicks that spend points), garage, exotic upgrades.
+     (new-style row and bag grid at 16:10 / 4:3); town buildings (the town is one picture
+     centred on the client, measured 2026-12-17 at 12 shapes, tests/test_town_picture.py; only
+     the alchemist's point takes the centre anchor yet: by the thirds rule the library's,
+     battles' and exotic merchant's points are 189 px off at 1920x810 and 446 at 1920x540 (at
+     21:9 the merchant's falls on the Pirate ship's mast, where the click opened nothing at
+     1920x810 on 2026-12-24: the step is skipped; the merchant's page is centred there, but its
+     tabs, upgrades and chests still take the thirds rule), the battles', magic quarter's,
+     tavern's, oracle's and engineer's 120 px at 1280x960 and 219 at 1000x1000; move each once
+     its own screen is measured at those shapes, since its step then runs there); battle pass,
+     quests and settings close (BP_CLOSE, NS_OPTIONS_CLOSE miss at 16:9; game 9.1.3a's quest
+     reward popup stops the quests loop at any shape); search helpers called without an anchor
+     (per-corner stretch, then a thirds-rule click).
+  3. Game start button, new-style columns, daily missions, guardian, oracle, personal tree
+     (blind clicks that spend points), garage, exotic upgrades. The alchemist was done
+     2026-12-17: its panel and the town measured at 12 shapes, both centred (MEASUREMENTS.md).
   The test bench (tests/screens.py: a scene model independent of the atlas, clicks inside the
   true button, never on a paid or forbidden one) grows with each screen moved to its look.
   A measurement session on the owner's 1920x1080 screen (windowed 1600x1000, ~1333x1000,
@@ -221,7 +230,7 @@
   starting, always); the slot was restarted at the next visit. The start click is now skipped
   when the switch is off and the slot reads complete: its green button read, its idle marker
   read nowhere. An idle slot's Start button is green too (the owner's captures), so the yellow
-  marker alone tells them apart, as in the collect pass. The thirds rule anchors the slots'
+  marker alone tells them apart, as in the collect pass. The thirds rule anchored the slots'
   entries apart (Dialog content anchors): at 16:9 with the panel centred, an idle Strange Dust
   or Exotic Coins slot's marker was read 63 px off while its wide green button still read, and
   the slot was left unstarted (first review of the fix); read at four places, the marker still
@@ -230,14 +239,11 @@
   panel's Strange Dust or Exotic Coins button on clients a little wider than 2:1 (aspects about
   2.03 to 2.12: 2880x1369, a 2880x1440 screen with the window maximised, or 1920x920 and
   2200x1080 windows) while the start point, nearer the button's middle, stayed on it, and the
-  start click still collected the experiment (third review; 0.3.38 did the same). Both are now
-  read wherever the panel's anchor may put them: across at the centre or the right (not the
-  left: the panel lies on the screen's right half), down at the top, the centre or the bottom. A
-  marker missed at all six places would still leave an idle slot unstarted while the switch is
-  off (the status line says complete; one capture per slot and session); a complete slot showing
-  the marker's yellow at one of them would be collected by the start click, as before the fix (a
-  neighbour's marker falls on one of them at aspects about 2.55 to 2.63 and 3.24 to 3.32,
-  between 21:9 and 32:9).
+  start click still collected the experiment (third review; 0.3.38 did the same). Both were then
+  read at six places, until the panel was measured centred (2026-12-17, Dialog content anchors):
+  each is now read once, at that anchor, where no neighbour's marker falls at any shape. A
+  marker missed there would still leave an idle slot unstarted while the switch is off (the
+  status line says complete; one capture per slot and session).
 
 - A fullscreen game picture between black bars (report 89H9TQ, fixed 2026-12-16): that player's
   game, in fullscreen on a 1920x1080 screen, drew a 1920x1010 picture between two black bars
@@ -391,27 +397,16 @@
   mail entries). Every atlas point inside a centred dialog with x < 640 or x > 1280 and no
   explicit anchor has the same latent error: audit them (the events list, event page, battle
   pass, character page, chest dialog, guardian, tavern, arena, engineer, research popup were
-  given centre anchors as they were hit). The alchemist's slots (2026-12-16): Dragon Blood's
-  entries take the centre anchor, Strange Dust's and Exotic Coins' the right one (Strange Dust's
-  button crop, read corner by corner, the centre one at its left edge, x 1196), the markers the
-  centre row and the buttons and start points the bottom one. The panel is likely centred: the
-  1280x720 run of 2026-09-03 logged a coin experiment collected, which fits an idle Exotic Coins
-  slot read as complete (its marker missed, its green button read, and the collect click started
-  it), and the mailbox, a panel across the canvas, is centred at every client shape measured
-  (vision/mailbox.py). Then Strange Dust's and Exotic Coins' reads and clicks are 63 px off at
-  16:9 (their wide buttons still take the clicks) and 0.5 (1009 w / h - 1920) logical px off on
-  wider clients: at 21:9 (3440x1440 and 3840x1600, or 2560x1009 and 3440x1369, a 21:9 screen
-  with the window maximised) Strange Dust's start and collect points fall on Exotic Coins'
-  button (x 1531 to 1606 on the panel; its green body spans x 1528 to 1743), where a click would
-  start or collect Exotic Coins' experiment whether the user runs it or not, the switch on or
-  off, and Exotic Coins' fall past it (third review of the switch's fix). On clients taller than
-  16:9 (up to 16:9 the rows are one place) the start points fall lower on the panel by (h -
-  0.5625 w) / 2 client px: 9 logical px at 1920x1100, where they still land within the buttons
-  (Strange Dust's on its dark lower edge; the Start button spans y 731 to 801), 23 at 1920x1129,
-  where Strange Dust's falls under its button, 56 at 1600x1000 and 213 at 1280x1024, where none
-  lands on its button and no start would take. To measure on a capture of the alchemist at
-  1280x720 and one at 1600x1000 before giving ALCHEMY_SLOTS the panel's anchor (and _read, which
-  passes none to region_image).
+  given centre anchors as they were hit). The alchemist's slots (done 2026-12-17): the panel,
+  measured centred across and down at 12 client shapes from 1000x1000 to 1920x540, gives its
+  anchor to every slot entry and to the button's body; the thirds rule had anchored Strange
+  Dust's and Exotic Coins' entries to the right (35 to 446 px off the measured panel) and the
+  buttons and start points to the bottom row (up to 219 px off; on 3440x1440 and 3840x1600
+  screens Strange Dust's start and collect points fell on Exotic Coins' button). The bot's click
+  on the alchemist in the town (left and bottom by the thirds rule) missed the building at
+  1920x810, 1280x960 and 1920x540, where the alchemist never ran; it takes the town picture's
+  centre anchor now. Still unmeasured: the classic interface style's alchemist and clients
+  taller than 1:1.
 - Events bell (2026-09-09): the gift's own red moves between x 595 and 608 and a one-pixel
   probe kept passing for the bell; the rect now sits above the gift and the classic layout
   counts red pixels (`bells.bell_in`, threshold scaled with the client). Still unverified

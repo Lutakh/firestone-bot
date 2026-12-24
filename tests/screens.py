@@ -67,6 +67,7 @@ from firestone_bot.platform import capture
 from firestone_bot.platform.types import Rect, WindowInfo
 from firestone_bot.settings import Settings
 from firestone_bot.vision import atlas, mission_popup
+from firestone_bot.vision.viewport import Viewport
 
 REF_W, REF_H = 1920, 1009
 S0 = REF_H / 1080
@@ -1075,6 +1076,25 @@ class SceneGame(Game):
         self.scene.on_read()
         self.scene.reads += 1
         return super().client_image()
+
+
+def still_game(monkeypatch, img: np.ndarray) -> tuple[Game, list[tuple[int, int]]]:
+    """The real Game on a window that shows the client image `img` (BGR), away from the
+    screen's corner: its captures are cut from it. Its mouse moves are kept, in client px."""
+    h, w = img.shape[:2]
+    c = Rect(37, 52, w, h)
+    moves: list[tuple[int, int]] = []
+    g = Game(Settings())
+    g.vp = Viewport(c)
+
+    def grab(r):
+        assert c.x <= r.x and c.y <= r.y and r.x + r.w <= c.x + w and r.y + r.h <= c.y + h
+        return img[r.y - c.y : r.y - c.y + r.h, r.x - c.x : r.x - c.x + r.w]
+
+    inp = SimpleNamespace(move=lambda x, y: moves.append((x - c.x, y - c.y)))
+    monkeypatch.setattr(game_mod, "inp", inp)
+    monkeypatch.setattr(capture, "grab", grab)
+    return g, moves
 
 
 def _once(fn):

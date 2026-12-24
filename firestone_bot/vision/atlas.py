@@ -675,7 +675,13 @@ ARENA_BATTLE_DONE = Probe(
 ARENA_BATTLE_CLAIM = Point(959, 775, ANCHOR_CENTER)  # :7
 
 # --- Alchemist.ahk --------------------------------------------------------------------------
-TOWN_ALCHEMIST = Point(511, 837)  # :8
+# The town is one picture centred on the client and scaled with the canvas (measured
+# 2026-12-17 on the owner's PC at 12 client shapes from 1000x1000 to 1920x540: each building
+# within 0.5 px of the centre anchor; its Map button keeps to the left edge, its X to the
+# top-right corner). The thirds rule anchored the alchemist's point left and bottom: off the
+# building at 1920x810, 1280x960 and 1920x540, where the alchemist never opened. The other
+# buildings keep the thirds rule until their own screens are measured (BACKLOG).
+TOWN_ALCHEMIST = Point(511, 837, ANCHOR_CENTER)  # :8
 
 
 # The orange "Speed up" button of a running experiment is the same button whether it costs
@@ -689,8 +695,18 @@ ALCHEMY_BUTTON_ORANGE_MIN = 0.15  # share of the body that must be orange: a Spe
 # idle button none. A share holds at every client size (60 px was the 1920x1009 value).
 ALCHEMY_BUTTON_GEM_SHARE_MAX = 60 / 12950
 # Where the pointer rests while the slots are read: where the click on the building leaves
-# it (the alchemist's portrait), off every slot button (302 good free reads from there).
+# it (the alchemist's cauldron), off every slot button (302 good free reads from there), left
+# of the panel at every client shape (both are centred).
 ALCHEMY_PARK = TOWN_ALCHEMIST
+# The alchemist's panel is centred on the client, across and down (measured 2026-12-17 on the
+# owner's PC at 12 client shapes from 1000x1000 to 1920x540: its frame, title, buttons and
+# boxes within 0.6 px of the centre anchor; its X and the counters above it keep to the
+# top-right corner). Every slot entry, the button's body included, takes that anchor; the
+# thirds rule had anchored Dragon Blood's to the centre and Strange Dust's and Exotic Coins' to
+# the right, the markers to the centre row and the buttons to the bottom one, places that part
+# off the 1920:1009 shape (on a 3440x1440 screen Strange Dust's start point fell on Exotic
+# Coins' button).
+ALCHEMY_ANCHOR = ANCHOR_CENTER
 
 
 @dataclass(frozen=True)
@@ -708,32 +724,32 @@ class AlchemySlot:
 ALCHEMY_SLOTS = (
     AlchemySlot(
         "Dragon Blood",
-        Probe(928, 519, 948, 535, 0xFFC700, 3, "alch_blood_idle"),
-        Probe(985, 746, 1037, 792, GREEN_BUTTON, 3, "alch_blood_done"),
-        Probe(969, 742, 1026, 756, ORANGE_1, 3, "alch_blood_free"),
-        Probe(1007, 735, 1030, 766, 0x916A38, 3, "alch_blood_running"),
-        Point(949, 777),
-        Point(951, 771),
+        Probe(928, 519, 948, 535, 0xFFC700, 3, "alch_blood_idle", ALCHEMY_ANCHOR),
+        Probe(985, 746, 1037, 792, GREEN_BUTTON, 3, "alch_blood_done", ALCHEMY_ANCHOR),
+        Probe(969, 742, 1026, 756, ORANGE_1, 3, "alch_blood_free", ALCHEMY_ANCHOR),
+        Probe(1007, 735, 1030, 766, 0x916A38, 3, "alch_blood_running", ALCHEMY_ANCHOR),
+        Point(949, 777, ALCHEMY_ANCHOR),
+        Point(951, 771, ALCHEMY_ANCHOR),
         (848, 755, 1033, 825),
     ),
     AlchemySlot(
         "Strange Dust",
-        Probe(1274, 515, 1298, 537, 0xFFC700, 3, "alch_dust_idle"),
-        Probe(1336, 748, 1386, 789, GREEN_BUTTON, 3, "alch_dust_done"),
-        Probe(1336, 748, 1386, 789, ORANGE_1, 3, "alch_dust_free"),
-        Probe(1346, 734, 1373, 766, 0x916A38, 3, "alch_dust_running"),
-        Point(1286, 786),
-        Point(1286, 786),
+        Probe(1274, 515, 1298, 537, 0xFFC700, 3, "alch_dust_idle", ALCHEMY_ANCHOR),
+        Probe(1336, 748, 1386, 789, GREEN_BUTTON, 3, "alch_dust_done", ALCHEMY_ANCHOR),
+        Probe(1336, 748, 1386, 789, ORANGE_1, 3, "alch_dust_free", ALCHEMY_ANCHOR),
+        Probe(1346, 734, 1373, 766, 0x916A38, 3, "alch_dust_running", ALCHEMY_ANCHOR),
+        Point(1286, 786, ALCHEMY_ANCHOR),
+        Point(1286, 786, ALCHEMY_ANCHOR),
         (1196, 755, 1381, 825),
     ),
     AlchemySlot(
         "Exotic Coins",
-        Probe(1622, 518, 1645, 538, 0xFFC700, 3, "alch_coin_idle"),
-        Probe(1679, 748, 1735, 796, GREEN_BUTTON, 3, "alch_coin_done"),
-        Probe(1679, 748, 1735, 796, ORANGE_1, 3, "alch_coin_free"),
-        Probe(1699, 737, 1723, 767, 0x916A38, 3, "alch_coin_running"),
-        Point(1632, 772),
-        Point(1641, 767),
+        Probe(1622, 518, 1645, 538, 0xFFC700, 3, "alch_coin_idle", ALCHEMY_ANCHOR),
+        Probe(1679, 748, 1735, 796, GREEN_BUTTON, 3, "alch_coin_done", ALCHEMY_ANCHOR),
+        Probe(1679, 748, 1735, 796, ORANGE_1, 3, "alch_coin_free", ALCHEMY_ANCHOR),
+        Probe(1699, 737, 1723, 767, 0x916A38, 3, "alch_coin_running", ALCHEMY_ANCHOR),
+        Point(1632, 772, ALCHEMY_ANCHOR),
+        Point(1641, 767, ALCHEMY_ANCHOR),
         (1544, 755, 1729, 825),
     ),
 )

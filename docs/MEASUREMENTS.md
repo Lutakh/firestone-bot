@@ -1242,6 +1242,70 @@ Shadow missions came with game 8.2.2 (2024-11-12): 2 squads, about 7 h. Client p
   panel's row). No complete slot drawn there next to idle ones reads a marker, and each slot's
   green button is read in every case. The reviews' own tests, drawing the owner's capture, pass.
 
+## 2026-12-17 — the alchemist's panel and the town at 12 client shapes (Epic, the owner's PC)
+
+The game's window resized while the game ran (the owner's bot stopped from 07:57 to 08:04 and
+relaunched after; the window's placement saved first and put back after, maximised 1920x1009):
+the client set by platform/window's set_client_size (what tools/window_tool --client calls) at
+the screen's top-left to 1280x720, 1600x900, 1600x1000, 1500x1000, 1280x960, 1250x1000,
+1000x1000, 1920x960, 1920x914, 1920x810, 1920x720 and 1920x540, the pointer parked on the
+window's caption bar, one capture of the alchemist (Dragon Blood running, its speed-up costing
+gems; Strange Dust and Exotic Coins idle) and one of the town at each shape. Captures in
+captures/alch-panel-20261217 (1:1, not committed; the town at 1280x960 and 1920x540 is in
+after-entry-<shape>, town-<shape> shows the main screen there).
+
+- Method: landmarks cut from the 1920x1009 capture, scaled by s / s0 (s = min(w / 1920,
+  h / 1080), s0 = 1009 / 1080), found by normalised cross-correlation (sub-pixel peak) in each
+  capture, their centres compared with where each anchor (left, centre or right across; top,
+  centre or bottom down) puts them. Correlation 0.89 to 1.00 for the alchemist's landmarks,
+  0.76 to 1.00 for the town's (0.89 at least for its buildings). The idle slots' two "?" hexagons
+  are one drawing: searched over the whole capture either may match, a slot's pitch away; near
+  its own place each lies within 0.4 px of the centre anchor.
+- The alchemist's panel is centred across and down: its "i" button, title, tabs, Strange Dust's
+  and Exotic Coins' Start buttons, "Experiment time" box, "Experiments total" button and
+  bottom-right corner lie within 0.6 px of the centre anchor at all 12 shapes; its X and the
+  counters above it keep to the top-right corner (within 0.2 px). The thirds rule had anchored
+  Strange Dust's and Exotic Coins' entries to the right and the buttons and start points to the
+  bottom row: their start points 45 px off at 1280x720, 189 at 1920x810 and 446 at 1920x540
+  across, 120 down at 1280x960 (and 45 across). The alchemist's figure, left of the panel, moves
+  as he stirs (matched 0.56 at worst) and is not measured; the park point rests on the brew of
+  the cauldron in front of him, centred too (its two handles within 0.3 px at all 12 shapes,
+  correlation 0.87 at least), left of the panel at every shape.
+- The town is one picture centred on the client: the alchemist, library, battles, magic
+  quarter, tavern, oracle, engineer, exotic merchant and hall of heroes within 0.5 px of the
+  centre anchor at all 12 shapes; the Map button keeps to the left edge's centre row (as
+  TOWN_OPEN reads it), the title to the top centre, the X to the top-right corner, the chat
+  bubble to the bottom-left corner (tests/test_town_picture.py holds the buildings' and the Map
+  button's measured centres).
+- The bot's own entry from the town (require_screen on TOWN_ALCHEMIST, left and bottom by the
+  thirds rule; a scratch script on the code of 39131cb): the alchemist opened at 1280x720 (the
+  point 45 px off) and 1600x1000 (56 across, 50 down). At 1920x810 (189 px off) the click on the
+  town missed the building, and so did the retry through the main screen and the town; at
+  1280x960 (45 across, 120 down) and 1920x540 (446), started from the main screen, the retry's
+  click on the town missed it. The step ended on ScreenNotReached: the alchemist never ran at
+  those shapes.
+- Fixed the same day: TOWN_ALCHEMIST takes the town's centre anchor, every slot entry and the
+  button's body (read corner by corner with the thirds rule's anchors until then) the panel's
+  (atlas.ALCHEMY_ANCHOR), and the six places the marker and the green button were read at are
+  gone. On the live crops at 1920x1009, 1920x540, 1920x810, 1280x960 and 1000x1000
+  (tests/fixtures/alchemy-panel-shapes-dec17.npz) the reads at that anchor give: Dragon Blood
+  its brown timer and a paid speed-up (orange 0.55 to 0.59, gem 0.083 to 0.085), no marker and
+  no green; Strange Dust and Exotic Coins their marker and their green button, no timer and no
+  Speed up (orange 0.004 to 0.022); every start and collect point falls inside its button.
+- Checked live with the fix on 2026-12-24 (the owner's bot stopped from 00:51:19 to 00:52:38, the
+  window put back after; the town in its Christmas dress, the buildings at the same places): the
+  bot's own entry opened the alchemist at its first click at 1920x1009, 1920x810, 1280x960 and
+  1920x540, and the three slots read as they do at 1920x1009 (Dragon Blood's timer and paid
+  speed-up, the two idle slots' marker and green button). No slot was clicked. At 1920x810 the
+  exotic merchant's point (thirds rule) fell on the Pirate ship's mast, where the click opened
+  nothing, twice: the step would be skipped. At the centre anchor it opened the merchant, whose
+  page is centred: its Upgrades and Market tabs lie where the centre anchor puts
+  EXOTIC_UPGRADES_TAB and EMBLEM_MARKET_TAB, which take the thirds rule (189 px off there).
+  Captures in captures/alch-entry-20261224 (not committed).
+- Not measured: the other buildings' own screens at these shapes (their town points keep the
+  thirds rule, BACKLOG), the classic interface style's alchemist (the account runs the new
+  one), clients taller than 1:1.
+
 ## 2026-12-24 — the start popup of a mission of 3 minutes at most: "Free" beside the Start
 
 0.3.36 to 0.3.38 did not start the World domination event's mystery missions on an account whose
