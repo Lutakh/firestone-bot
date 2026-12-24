@@ -174,7 +174,8 @@ step-by-step below).
 ### macOS: install from a release (step by step)
 
 1. Download `FirestoneBot-macos.zip` from the
-   [releases page](https://github.com/Lutakh/firestone-bot/releases/latest) and unzip it.
+   [releases page](https://github.com/Lutakh/firestone-bot/releases/latest) and unzip it (it can
+   join a new release some time after the Windows archive).
    At its first start the app offers to move itself into the Applications folder; say yes.
    Its files (`settings.ini`, `MapStartState.ini`, `gui_state.json`, the log, the kept
    previous version) live in `~/Library/Application Support/FirestoneBot`, a folder the app
@@ -283,6 +284,11 @@ CI builds the Windows zip, the Linux tarball and the macOS zip, writes `SHA256SU
 archives and the Windows `FirestoneBot.exe`) and
 attaches everything to the GitHub release with the tag message as body (the tag must equal
 `v` + `__version__`). The bot falls back to the tag annotation when a release has no body.
+The release does not wait for the macOS zip: GitHub is often short of Mac machines (a job that
+none took within 15 minutes is cancelled) and the run asks for one up to four times in a row,
+then adds the zip and its line of `SHA256SUMS.txt` to the release. When the four tries failed,
+"Re-run failed jobs" on the tag's run asks again and adds the zip the same way; never push the
+tag of a published release again for that.
 The Windows build compiles PyInstaller's bootloader from source (the version pinned in
 `pyproject.toml`) and gives the exe a version resource (`firestone_bot/tools/win_version.py`).
 A last job of the run, `virustotal`, which neither the archives nor the release wait for,

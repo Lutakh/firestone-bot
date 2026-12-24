@@ -31,12 +31,8 @@ jobs:
             archive: FirestoneBot-windows.zip
           - os: ubuntu-22.04
             archive: FirestoneBot-linux.tar.gz
-          # macos-14 images retire on 2026-11-02 and go through scheduled brownouts before
-          # (run 41141782986, 2026-10-30: the macOS job cancelled at start)
-          - os: macos-15
-            archive: FirestoneBot-macos.zip
     runs-on: ${{ matrix.os }}
-    steps:
+    steps: &build-steps  # the macos jobs below run the same ones
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
@@ -144,8 +140,48 @@ jobs:
           name: ${{ matrix.archive }}
           path: ${{ matrix.archive }}
 
+  macos:
+    # The macOS archive, in a job of its own that the release does not wait for: GitHub has been
+    # short of arm64 Mac machines since November 2026 and cancels a job that none took within
+    # 15 min ("The job was not acquired by Runner", actions/runner-images issue 15291), which
+    # held v0.3.40 back for every player on 2026-12-24. On a tag the machine is asked for again,
+    # three more times, one after the other (macos-2 to macos-4); on a branch only once.
+    needs: test
+    strategy: &macos-strategy
+      matrix:
+        include:
+          # macos-14 images retire on 2026-11-02 and go through scheduled brownouts before
+          # (run 41141782986, 2026-10-30: the macOS job cancelled at start)
+          - os: macos-15
+            archive: FirestoneBot-macos.zip
+    runs-on: ${{ matrix.os }}
+    steps: *build-steps
+
+  macos-2:
+    needs: macos
+    if: ${{ always() && startsWith(github.ref, 'refs/tags/v') && contains(fromJSON('["cancelled", "failure"]'), needs.macos.result) }}
+    strategy: *macos-strategy
+    runs-on: ${{ matrix.os }}
+    steps: *build-steps
+
+  macos-3:
+    needs: macos-2
+    if: ${{ always() && contains(fromJSON('["cancelled", "failure"]'), needs.macos-2.result) }}
+    strategy: *macos-strategy
+    runs-on: ${{ matrix.os }}
+    steps: *build-steps
+
+  macos-4:
+    needs: macos-3
+    if: ${{ always() && contains(fromJSON('["cancelled", "failure"]'), needs.macos-3.result) }}
+    strategy: *macos-strategy
+    runs-on: ${{ matrix.os }}
+    steps: *build-steps
+
   release:
     needs: build
+    # with the Windows and Linux archives, and the macOS one if it is already there: otherwise
+    # release-macos adds it
     if: startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-22.04
     permissions:
@@ -163,7 +199,8 @@ jobs:
         with:
           path: artifacts
           merge-multiple: true
-      - name: Checksums (read by the bot's self-update)
+      - &checksums
+        name: Checksums (read by the bot's self-update)
         # The archives, plus the FirestoneBot.exe inside the Windows zip so that a player can
         # check a copy an antivirus quarantined and restored (README); the self-update only
         # reads the line of its archive.
@@ -186,6 +223,35 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: gh release edit "$GITHUB_REF_NAME" --notes-file notes.md --repo "$GITHUB_REPOSITORY"
+
+  release-macos:
+    # The macOS archive joins the published release, then the checksums with its line: computed
+    # again from the same archives, so the lines of the two others do not change. Until then the
+    # launcher of a Mac answers that the release has no FirestoneBot-macos.zip. When the four
+    # tries failed: "Re-run failed jobs" on the run, which ends with this job.
+    needs: [release, macos, macos-2, macos-3, macos-4]
+    if: ${{ always() && needs.release.result == 'success' && (needs.macos.result == 'success' || needs.macos-2.result == 'success' || needs.macos-3.result == 'success' || needs.macos-4.result == 'success') }}
+    runs-on: ubuntu-22.04
+    permissions:
+      contents: write  # attach the archive to the release
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+          merge-multiple: true
+      - *checksums
+      - name: Add the macOS archive to the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          for file in FirestoneBot-macos.zip SHA256SUMS.txt; do
+            for try in 1 2 3; do
+              if gh release upload "$GITHUB_REF_NAME" "artifacts/$file" --clobber --repo "$GITHUB_REPOSITORY"; then break; fi
+              if [ "$try" = 3 ]; then exit 1; fi
+              sleep 10
+            done
+          done
 
   virustotal:
     # VirusTotal verdict on this run's Windows exe (firestone_bot/tools/virustotal.py; secret
