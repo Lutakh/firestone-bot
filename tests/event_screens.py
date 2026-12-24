@@ -13,7 +13,8 @@ atlas or the Viewport, so a wrong anchor in the bot fails here.
 
 The crops are block means (LAYERS gives each one's rect in client px and its reduction) with 5
 bits a colour (all of them for EXACT's, read by an exact colour); what shows outside them is
-flat. A gift's outline pulses with the virtual clock, 3 s from one full glow to the next.
+flat. A gift's outline pulses with the virtual clock, 3 s from one full glow to the next, and
+goes out in between: the game's only grows thin (measured on the gift of 2026-12-24).
 
 A click is answered by a model of the game: a card opens its page, a gift that can be opened
 comes to the middle, its Open plays 1.5 s then shows the reward, OK gives the page back with

@@ -105,6 +105,35 @@ def test_the_cabin_its_gifts_and_its_buttons_are_told_apart(w, h, mode):
     assert mailbox.reward_ok(shown["offers"]) is None
 
 
+def test_the_games_own_pixels_on_a_small_client():
+    """The gift of 2026-12-24 as the owner's client drew it at 1000x1000 (black but for the
+    page's patches, the gifts, the X, Open and OK): the pictures above are made from captures at
+    1920x1009."""
+    s = EventScene(1000, 1000)
+    with np.load(FIXTURE.with_name("christmas-real-dec24.npz")) as z:
+        to_open, chosen, rewards = (z[name] for name in ("to_open", "chosen", "rewards"))
+    shares = christmas_event.gift_shares(to_open)
+    assert shares.pop(FIRST_OPENED) < 0.1 and min(shares) > 0.9  # that one was opened before
+    assert not christmas_event.open_shown(to_open) and christmas_event.open_shown(chosen)
+    at = Viewport(Rect(0, 0, 1000, 1000)).to_screen(
+        atlas.XMAS_OPEN.x, atlas.XMAS_OPEN.y, atlas.XMAS_OPEN.anchor
+    )
+    assert s.box(OPEN).contains(*at)
+    for img in (to_open, chosen):
+        assert christmas_event.scene_matches(img) == 6
+        assert christmas_event.scene_matches(img, christmas_event.DIMMED) == 0
+        x = close_x.top_right(img)
+        assert x is not None and s.box(PAGE_X, CORNER).contains(x.cx, x.cy)
+        assert christmas_event.reward_ok(img) is None
+    assert christmas_event.scene_matches(rewards) == 0
+    assert christmas_event.scene_matches(rewards, christmas_event.DIMMED) == 6
+    assert close_x.top_right(rewards) is None  # the page's X, dimmed
+    ok, there = christmas_event.reward_ok(rewards), s.box(OK)
+    assert ok is not None and there.contains(ok.cx, ok.cy)
+    assert abs(ok.cx - (there.x1 + there.x2) / 2) <= 2
+    assert abs(ok.cy - (there.y1 + there.y2) / 2) <= 2
+
+
 @pytest.mark.parametrize("w, h", [(1920, 1009), (1280, 720), (1000, 1000)])
 def test_a_green_button_under_an_x_is_no_reward(w, h):
     """The offers with a button like the OK, should the game draw them so one year."""
@@ -219,7 +248,8 @@ def test_the_gifts_opened_on_the_days_before_are_passed_over(monkeypatch, tmp_pa
 
 @pytest.mark.parametrize("phase", [0.5, 1.0, 1.5, 2.0, 2.5])
 def test_the_outline_is_looked_for_over_a_whole_pulse(monkeypatch, tmp_path, phase):
-    """The gifts' outlines fade out completely once every 3 s: one read said "no gift"."""
+    """The scene's outlines fade out completely once every 3 s, more than the game's: one read
+    says "no gift"."""
     s = EventScene(phase=phase)
     _visit(event_game(monkeypatch, s, tmp_path))
     assert len(s.opened) == 1 and s.faults == []

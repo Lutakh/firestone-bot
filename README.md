@@ -586,8 +586,9 @@ Settings belonging to a disabled parent remain saved. Legacy talent values are r
   the events list by itself, so there is nothing to turn on or off with it (with "Claim basic
   events" off, the list is opened for it a few times a day, all year, while an event has a bell);
   its offers paid with real money are never touched. Off, the event is left to you. Two things
-  stay yours to do before they end: the avatar for gifts opened on 7 different days ("Milestone"
-  on the event's page), and the Winter festival's candies to exchange.
+  stay yours to do, each before its event ends: claim the avatar for gifts opened on 7 different
+  days ("Milestone" on the event's page), and exchange the candies of the Winter festival, the
+  season's other event.
 - **Research priorities** (Automations > Research): up to five firestone researches the bot
   starts first, wherever they sit in the tree; one that is not unlocked yet gets a research of
   the column before it. "Research something else" (on by default) keeps the old choice when no

@@ -10,12 +10,13 @@ year no card opens that page. With the basic events off, any event's bell still 
 and the cards with a bell to look for it, at the first one of a game day and then every 3 h
 (look_due).
 
-Measured on the owner's client (Epic, 1920x1009, 2026-12-24) and on captures at 12 other
-window shapes:
+Measured on the owner's client (Epic, 1920x1009), where the bot opened the gift of 2026-12-24,
+and read at 12 other window shapes (docs/MEASUREMENTS.md):
 - while a gift can be opened, each gift left has a gold outline and Santa says "Choose your
-  gift!". The outline pulses, about 3 s from one full glow to the next, and is gone for about
-  half a second in between: one read can miss it, so it is looked for over 4 s. Lit, 0.94 or
-  more of a gift's outline is gold; without it 0.26 at most (854x480 to 3840x2160);
+  gift!". The outline pulses, about 3 s from one full glow to the next, thin and dark for about
+  half a second in between. The best gift reads 0.87 or more of its outline in gold at every
+  moment, 0.34 at most when none can be opened; it is looked for over 4 s all the same, should
+  another client show less of the faintest moment;
 - a tap on a gift brings it to the middle with a green "Open" under it (0.5 s); Open plays its
   animation (1.5 s), then "Here are your rewards!" with a green "OK"; OK gives the page back,
   the outlines gone, the opened gift's place empty and the card's bell out;

@@ -1375,17 +1375,21 @@ Twelve other shapes by resizing the window with the page open: 1280x720, 1600x90
     Winter market, 53 or more on the list. On 585 older captures of other screens, 167 have a
     patch within 24 levels by chance, 5 have two (the chaos rift shop, the end of an arena
     battle), none more.
-  - A gift that can be opened has a gold outline (its middle 0x94650F) that pulses: about 3 s from
-    one full glow to the next, gone for about 0.45 s in between. Share of the outline read in gold,
-    best gift: 0.96 or more while it glows, 0.26 or less without it, from 854x480 to 3840x2160 (the
-    captures resampled); 0.24 or less on the real captures without it at the 13 shapes.
+  - A gift that can be opened has a gold outline (its middle 0x94650F on the dark floor) that
+    pulses: about 3 s from one full glow to the next, thin and dark for about 0.45 s in between
+    (median colour along one on the light floor: 197,127,29 at its brightest, 177,102,41 at its
+    faintest, 162,85,49 without it). Share of the outline read in gold, best gift: 0.87 or more on
+    the faintest frame kept, 0.34 or less without it, from 855x449 to 4110x2160 (the captures
+    resampled); 0.88 or more over whole pulses at the 13 shapes (130 reads, the gift of the 24th),
+    0.13 or less on the page's real captures without it.
   - Tap on a gift: it flies to the middle, green "Open" 804..1116 x 656..732 (0x0BA108) 0.5 s
     later, the page not dimmed. Open: 1.5 s of animation, then "Here are your rewards!" (588..1332
     x 292..717) over the dimmed page, green "OK" 916..1176 x 604..668. OK: the page 0.2 s later,
     the outlines gone, the place of the gift empty, the card's bell out in the list.
   - From then on Crystal's bubble says "I have 2 offers for you!" with a green "Show me" (1200..1420
     x 308..364): two offers paid with real money ($0.99, $1.99). Not a button for the bot.
-  - Milestone: an avatar of Crystal after gifts on 7 different days; its claim was not seen.
+  - Milestone: an avatar of Crystal after gifts on 7 different days; its claim was not seen. A tap
+    in the window's corner (1851,53) closes its panel and leaves the page open.
   - A pop-up dims the page to exactly half its light: six patches of six at half their colour
     under the reward and the Milestone's panel, four under the offers, none on the lit page. Of
     the other screens the chaos rift shop under "You need N more Dark rune" has three (that
@@ -1393,13 +1397,31 @@ Twelve other shapes by resizing the window with the page open: 1280x720, 1600x90
     The reward has no X (its OK, read by its look, 918..1174 x 603..671); the Milestone's panel
     has one at (1455,244), the offers at (1509,122), and neither has a green button of the OK's
     size.
-  - The owner's gift of 2026-12-23's game day, opened at 01:35: 100 strange dust.
+  - The owner's gift of 2026-12-23's game day, opened at 01:33 by hand: 100 strange dust. The next
+    day's, opened by the bot: 2 chests.
+- The finished feature on the game (the bot's own claim_events, the owner's bot stopped):
+  - at 07:07, no gift to open and no bell lit (the test took those of the button and of the three
+    cards for lit): the three pages opened, each one left by its own X, (1846,52), (1715,92) and
+    (1721,79); the wait for a page took 0.1 s, the way back to the list 0.8 s.
+  - at 10:05, five minutes after the reset, a bell on the Events button and on the Frostfire card.
+    Taps: the card, a gift (680,941), Open (960,694), OK (1046,637), the page's X (1846,52). The
+    card's bell went out.
+  - Before the taps on the gift, on Open and on the OK, the window went through the 13 shapes. At
+    each one: six patches of the scene of six; the 14 gifts left lit (0.71 of their outline or
+    more on the pictures kept, taken on the way up to the full glow; 1.00 at full glow at
+    1920x1009), 0.00 on the place of the one opened the night before; Open about 311 x 72
+    reference px, its centre within 1 px of atlas.XMAS_OPEN; the OK read as about 256 x 67 (64
+    high on the screen), its centre 86 right of the client's and 132 below. With the pointer on
+    them Open and OK are drawn lighter (11,160,7 to 22,187,17) and read the same.
+    tests/fixtures/christmas-real-dec24.npz keeps what was read at 1000x1000.
+  - World domination's bell lit a few minutes later (its challenge of the day had appeared, 0/100):
+    its page opened, its Claim grey, nothing claimed, all the bells out.
 - Winter festival ("Winter market"): centred. Tabs Candy exchange / Winter avatars / Candy market
   (that one real money). The candies come by themselves during the battle (10,553 to 10,574 in 9
-  minutes, nothing clicked). Exchange, candies and limit: Mythic, Emerald and Cosmic chest 2,500
-  each (25 of each), exotic coins x500 1,250 (50), pickaxe 375 (70), strange dust x20 500 (300),
-  honor x5 1,500 (40), beer x500 1,250 (150), meteorites x150 1,500 (50), golden and cobra key
-  3,000 (25), Twilight hourglass 1,820 (25), Soul ember 1,500 (25); avatars 21,000 each. The basic
-  events' reads (bell of the Challenges tab, the three Claims) find nothing on its Candy exchange
-  tab at the 13 shapes, nor on its two other tabs at 1920x1009: the basic claim cannot exchange
-  anything.
+  minutes, nothing clicked; 11,627 at 10:10, 125 an hour since 01:46, the bot running). Exchange,
+  candies and limit: Mythic, Emerald and Cosmic chest 2,500 each (25 of each), exotic coins x500
+  1,250 (50), pickaxe 375 (70), strange dust x20 500 (300), honor x5 1,500 (40), beer x500 1,250
+  (150), meteorites x150 1,500 (50), golden and cobra key 3,000 (25), Twilight hourglass 1,820
+  (25), Soul ember 1,500 (25); avatars 21,000 each. The basic events' reads (bell of the
+  Challenges tab, the three Claims) find nothing on its Candy exchange tab at the 13 shapes, nor
+  on its two other tabs at 1920x1009: the basic claim cannot exchange anything.

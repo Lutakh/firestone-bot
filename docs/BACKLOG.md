@@ -467,7 +467,7 @@
   (the list held 3 cards and did not scroll); only 4 list slots are modelled (a 5th active
   event gives no verdict).
 - Christmas event (done 2026-12-24, `features/christmas_event.py`): the free gift of the day of
-  the Frostfire Festival. Not done:
+  the Frostfire Festival, opened by the bot on the owner's game that day. Not done:
   - its "Milestone" avatar (gifts opened on 7 different days): the claim could not be seen. Its
     bell would keep the card lit, and the card would then be looked at every 30 min (3 h with the
     basic events off) and captured once a day (`christmas-no-gift.png`). The first player who
