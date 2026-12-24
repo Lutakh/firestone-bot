@@ -145,7 +145,9 @@ jobs:
     # short of arm64 Mac machines since November 2026 and cancels a job that none took within
     # 15 min ("The job was not acquired by Runner", actions/runner-images issue 15291), which
     # held v0.3.40 back for every player on 2026-12-24. On a tag the machine is asked for again,
-    # three more times, one after the other (macos-2 to macos-4); on a branch only once.
+    # three more times, one after the other (macos-2 to macos-4); on a branch only once. The
+    # result of such a job is "cancelled", or "abandoned", which GitHub does not document: the
+    # conditions name the results that ask for nothing more.
     needs: test
     strategy: &macos-strategy
       matrix:
@@ -159,21 +161,21 @@ jobs:
 
   macos-2:
     needs: macos
-    if: ${{ always() && startsWith(github.ref, 'refs/tags/v') && contains(fromJSON('["cancelled", "failure"]'), needs.macos.result) }}
+    if: ${{ !cancelled() && startsWith(github.ref, 'refs/tags/v') && needs.macos.result != 'success' && needs.macos.result != 'skipped' }}
     strategy: *macos-strategy
     runs-on: ${{ matrix.os }}
     steps: *build-steps
 
   macos-3:
     needs: macos-2
-    if: ${{ always() && contains(fromJSON('["cancelled", "failure"]'), needs.macos-2.result) }}
+    if: ${{ !cancelled() && needs.macos-2.result != 'success' && needs.macos-2.result != 'skipped' }}
     strategy: *macos-strategy
     runs-on: ${{ matrix.os }}
     steps: *build-steps
 
   macos-4:
     needs: macos-3
-    if: ${{ always() && contains(fromJSON('["cancelled", "failure"]'), needs.macos-3.result) }}
+    if: ${{ !cancelled() && needs.macos-3.result != 'success' && needs.macos-3.result != 'skipped' }}
     strategy: *macos-strategy
     runs-on: ${{ matrix.os }}
     steps: *build-steps
@@ -228,7 +230,7 @@ jobs:
     # The macOS archive joins the published release, then the checksums with its line: computed
     # again from the same archives, so the lines of the two others do not change. Until then the
     # launcher of a Mac answers that the release has no FirestoneBot-macos.zip. When the four
-    # tries failed: "Re-run failed jobs" on the run, which ends with this job.
+    # tries failed: "Re-run failed jobs" on the run asks again, then runs this job.
     needs: [release, macos, macos-2, macos-3, macos-4]
     if: ${{ always() && needs.release.result == 'success' && (needs.macos.result == 'success' || needs.macos-2.result == 'success' || needs.macos-3.result == 'success' || needs.macos-4.result == 'success') }}
     runs-on: ubuntu-22.04
@@ -245,11 +247,19 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
+          # --clobber deletes the old file, then uploads: nothing is touched when the release
+          # already has it all, nor when its other archives are not the ones of this run
+          if gh release download "$GITHUB_REF_NAME" --pattern SHA256SUMS.txt --dir published --repo "$GITHUB_REPOSITORY"; then
+            if cmp -s published/SHA256SUMS.txt artifacts/SHA256SUMS.txt; then echo "already in the release"; exit 0; fi
+            if grep -v 'FirestoneBot-macos\.zip$' published/SHA256SUMS.txt | grep -vxFf artifacts/SHA256SUMS.txt; then
+              echo "::error::the release holds the archives of another run"; exit 1
+            fi
+          fi
           for file in FirestoneBot-macos.zip SHA256SUMS.txt; do
-            for try in 1 2 3; do
+            for try in 1 2 3 4 5 6 7 8 9 10; do
               if gh release upload "$GITHUB_REF_NAME" "artifacts/$file" --clobber --repo "$GITHUB_REPOSITORY"; then break; fi
-              if [ "$try" = 3 ]; then exit 1; fi
-              sleep 10
+              if [ "$try" = 10 ]; then exit 1; fi
+              sleep 30
             done
           done
 

@@ -40,14 +40,17 @@ def test_on_a_tag_a_mac_machine_is_asked_for_again_after_each_failed_try():
         job = jobs[name]
         assert job.startswith(f"    needs: {before}\n")
         condition = re.search(r"(?m)^    if: \$\{\{ (.*) \}\}$", job).group(1)
-        # always(): without it a job is skipped when the one it needs was cancelled
-        assert condition.startswith("always() && ")
-        failed = f"""contains(fromJSON('["cancelled", "failure"]'), needs.{before}.result)"""
-        assert condition.endswith(failed)
+        # !cancelled(): with no status function a job is skipped when the one it needs did not
+        # succeed; and a run cancelled by hand asks for no other machine
+        assert condition.startswith("!cancelled() && ")
+        # not a list of failures: a job no machine took can have the result "abandoned", which
+        # GitHub does not document (actions/runner-images issue 15291)
+        result = f"needs.{before}.result"
+        assert condition.endswith(f"{result} != 'success' && {result} != 'skipped'")
         # the same machine and the same steps as the first try, whose anchors they take
         assert "strategy: *macos-strategy\n" in job and "steps: *build-steps\n" in job
     # a branch asks once: the later tries hang on the second one, which only a tag starts
-    assert "startsWith(github.ref, 'refs/tags/v')" in jobs["macos-2"]
+    assert "if: ${{ !cancelled() && startsWith(github.ref, 'refs/tags/v') && " in jobs["macos-2"]
     assert "steps: &build-steps" in jobs["build"] and "steps: *build-steps\n" in jobs["macos"]
     assert "strategy: &macos-strategy\n" in jobs["macos"]
 
@@ -57,10 +60,13 @@ def test_the_macos_archive_joins_the_release_then_the_checksums_with_its_line():
     job = jobs["release-macos"]
     assert job.count("    needs: [release, " + ", ".join(TRIES) + "]\n") == 1
     condition = re.search(r"(?m)^    if: \$\{\{ (.*) \}\}$", job).group(1)
-    assert condition.startswith("always() && needs.release.result == 'success' && (")
-    assert re.findall(r"needs\.(macos[-0-9]*)\.result == 'success'", condition) == TRIES
+    one_try = " || ".join(f"needs.{name}.result == 'success'" for name in TRIES)
+    assert condition == f"always() && needs.release.result == 'success' && ({one_try})"
     # the checksums of the same archives, by the same step: the other lines do not change
     assert "- &checksums\n" in jobs["release"] and "- *checksums\n" in job
     # the archive first: a line of SHA256SUMS.txt never names a file that is not there yet
     files = re.search(r"for file in (.*); do", job).group(1).split()
     assert files == [update.ASSET_NAMES["darwin"], update.CHECKSUMS_NAME]
+    steps = ["download-artifact@", "- *checksums", "gh release download", "gh release upload"]
+    assert [job.index(step) for step in steps] == sorted(job.index(step) for step in steps)
+    assert "\n      contents: write" in job and " --clobber " in job

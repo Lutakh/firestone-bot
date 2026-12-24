@@ -175,7 +175,8 @@ step-by-step below).
 
 1. Download `FirestoneBot-macos.zip` from the
    [releases page](https://github.com/Lutakh/firestone-bot/releases/latest) and unzip it (it can
-   join a new release some time after the Windows archive).
+   join a new release some time after the Windows archive; when an update said it was missing,
+   press "Check for updates now" before trying again).
    At its first start the app offers to move itself into the Applications folder; say yes.
    Its files (`settings.ini`, `MapStartState.ini`, `gui_state.json`, the log, the kept
    previous version) live in `~/Library/Application Support/FirestoneBot`, a folder the app
@@ -220,6 +221,7 @@ release: open the latest run of the *build* workflow on
 [the Actions page](https://github.com/Lutakh/firestone-bot/actions/workflows/build.yml?query=branch%3Apython-rework)
 (signed in to GitHub) and download the `FirestoneBot-macos.zip` artifact (a zip wrapping the
 zip; `gh run download <run id> -R Lutakh/firestone-bot -n FirestoneBot-macos.zip` unwraps it).
+A run without that artifact found no free Mac machine: take an earlier one.
 That bundle is signed with the project's certificate like a release, so the Screen Recording
 and Accessibility grants carry over. Or build it from a clone:
 `git pull --rebase origin python-rework`, `.venv/bin/pip install -e '.[dev]'`,
@@ -288,10 +290,11 @@ The release does not wait for the macOS zip: GitHub is often short of Mac machin
 none took within 15 minutes is cancelled) and the run asks for one up to four times in a row,
 then adds the zip and its line of `SHA256SUMS.txt` to the release. When the four tries failed,
 "Re-run failed jobs" on the tag's run asks again and adds the zip the same way; never push the
-tag of a published release again for that.
+tag of a published release again for that. A cancelled try keeps the run from being green even
+when a later one added the zip: look at the release's files first.
 The Windows build compiles PyInstaller's bootloader from source (the version pinned in
 `pyproject.toml`) and gives the exe a version resource (`firestone_bot/tools/win_version.py`).
-A last job of the run, `virustotal`, which neither the archives nor the release wait for,
+Another job of the run, `virustotal`, which neither the archives nor the release wait for,
 gives that exe to VirusTotal (`firestone_bot/tools/virustotal.py`, repository secret
 `VT_API_KEY`, the key of a free VirusTotal account) and waits for the analysis, a few minutes:
 the run summary lists the engines that flag it, an annotation warns when one does, and on a
