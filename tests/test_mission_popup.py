@@ -24,14 +24,22 @@ EXPECT = {
     "start-split": (mp.START, {"green_gem": False, "orange_gem": True}),
     "start-deaf": (mp.START, {"green_gem": False, "orange_gem": True}),
     "start-dark": (mp.UNKNOWN, {}),
-    # no price at all in the orange: never seen, not a start popup (its boxes are kept: the
-    # bot says it and captures it)
-    "start-unpriced": (
-        mp.UNKNOWN,
-        {"green_gem": False, "orange_gem": False, "orange_label": False},
+    # a mission of 3 minutes at most: no price beside its Start ("Free", 2026-12-23)
+    "start-free": (
+        mp.START,
+        {"green_gem": False, "orange_gem": False, "orange_label": False, "paid": False},
     ),
-    "start-unpriced-nox": (mp.UNKNOWN, {}),
-    "start-unpriced-wide": (mp.UNKNOWN, {}),
+    "start-free-2": (mp.START, {"green_gem": False, "orange_gem": False, "paid": False}),
+    "start-free-gem": (mp.START, {"green_gem": True, "orange_gem": False}),
+    # an orange with no price without the rest of that popup: not a start popup (its boxes
+    # are kept: the bot says it and captures it)
+    "start-free-notimes": (mp.UNKNOWN, {"orange_gem": False, "orange_label": False}),
+    "start-free-newprice": (mp.UNKNOWN, {"orange_gem": False, "orange_label": False}),
+    "start-free-nox": (mp.UNKNOWN, {"orange_gem": False, "orange_label": False}),
+    "start-free-wide": (mp.UNKNOWN, {"orange_gem": False, "orange_label": False}),
+    "start-free-narrow": (mp.UNKNOWN, {"orange_gem": False, "orange_label": False}),
+    "free-green": (mp.UNKNOWN, {"orange_gem": False, "orange_label": False}),
+    "start-nosquads": (mp.UNKNOWN, {"green": None, "orange": None, "gem": False}),
     "start-label-only": (mp.UNKNOWN, {}),
     "start-swapped": (mp.UNKNOWN, {}),
     "start-no-orange": (mp.UNKNOWN, {}),
@@ -85,7 +93,11 @@ ROLES = {
     "start-gem": {"green": "paid", "orange": "paid"},
     "start-split": {"green": "start", "orange": "paid"},
     "start-deaf": {"green": "dead", "orange": "paid"},
-    "start-unpriced": {"green": "start", "orange": "paid"},
+    "start-free": {"green": "start", "orange": "paid"},
+    "start-free-2": {"green": "start", "orange": "paid"},
+    "start-free-gem": {"green": "paid", "orange": "paid"},
+    "start-free-notimes": {"green": "paid", "orange": "paid"},
+    "free-green": {"green": "paid", "orange": "paid"},
     "paid": {"orange": "paid", "cancel": "cancel"},
     "paid-cut": {"orange": "paid", "cancel": "cancel"},
     "paid-label-only": {"orange": "paid", "cancel": "cancel"},
@@ -104,8 +116,9 @@ CASES = screens.cases()
 # at every shape
 SOME = {
     "start-deaf",  # read as the start popup (only its Start takes no press)
-    "start-unpriced-nox",
-    "start-unpriced-wide",
+    "start-free-nox",
+    "start-free-wide",
+    "start-free-narrow",
     "start-label-only",
     "start-swapped",
     "start-no-orange",
@@ -272,7 +285,7 @@ def test_the_idle_banner_over_open_sea(scene):
 @pytest.mark.parametrize("cast", [(8, 8, 8), (-8, -8, -8), (8, 0, -8), (-8, 8, 0), (0, 8, -8)])
 def test_a_colour_cast_of_8_changes_nothing(w, h, placement, cast):
     """macOS colour management shifts the capture's colours by a few levels."""
-    for look in ("start", "paid", "free", "rewards"):
+    for look in ("start", "start-free", "paid", "free", "rewards"):
         scene = screens.Scene(w, h, placement, "nearest", cast=cast)
         _check(scene, look, mp.read(scene.client_image(look)))
     assert mp.read(scene.client_image(None)).kind == mp.NONE

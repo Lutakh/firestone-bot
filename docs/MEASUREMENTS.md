@@ -584,7 +584,10 @@ vision/mission_popup.py. Client px; W = the panel's width.
   the whole panel: 521 / 526 px (0.00043 W^2) with a price, 3 px on the free popup, 2,653 to
   9,696 px on the Mission Rewards (gift, mystery box, paw), 0 in the Okay's row.
 - The X: ring 1464..1529 x 173..238 (0.058 W), cross 1479..1515 x 186..221 (0.032 W), 12 px
-  in from the panel's right edge; a map icon's stars hide the ring's top on the start capture.
+  in from the panel's right edge. On the start capture the ring reads 48 px high: its mission
+  lies under the X, and the pointer left there lights the ring's top (checked live on 2026-12-24
+  with the pointer put on the X of an in-progress popup: (255,111,14) becomes (255,182,74), the
+  ring reads 49 px high, 65 without it; this line said a map icon's stars hid the top).
 - read() on the 15 captures: every popup told right (start, in progress paid / free,
   rewards), none on the maps, 5..23 ms each. The same captures redrawn at 16 client shapes
   (1280x720 to 3840x2160, 800x600, 4:3, 5:4, 16:10, 21:9, the MacBook's 3024x1964; taller
@@ -1238,3 +1241,44 @@ Shadow missions came with game 8.2.2 (2024-11-12): 2 squads, about 7 h. Client p
   Strange Dust at 1600x1000 with the panel in the right column (the right column's read in the
   panel's row). No complete slot drawn there next to idle ones reads a marker, and each slot's
   green button is read in every case. The reviews' own tests, drawing the owner's capture, pass.
+
+## 2026-12-24 — the start popup of a mission of 3 minutes at most: "Free" beside the Start
+
+0.3.36 to 0.3.38 did not start the World domination event's mystery missions on an account whose
+bonuses shorten them (the owner; report DLUVRH, "It seems to find the mission, but gets confused
+by the free button"): "Mission Start: Complete instantly shows no price; not started", 353 times
+on the owner's bot on 2026-12-23 from 18:46 and 204 times in the report from 12:11 the same day.
+0.3.35, which looked at the green Start only, had started and finished them on 2026-10-29/30; the
+popup reader of 0.3.36 refused a start popup with no price, never captured by then. Two captures
+of it, by the bots themselves: the owner's 1920x1009 (Epic, new style; "Original time 4:09",
+"Real time 2:41", 1 squad) and the report's 1920x1017 (Steam, classic style; 5:09 and 3:00, 2
+squads, a silver mission), client px, panel width W 1104 as read:
+
+- The popup is the start popup of every mission (same panel, X, tiles, green Start) but for its
+  orange button, which says "Free" with no label band and no gem. 3:00 exactly is free too.
+- Green Start 958..1208 x 798..880 (0.226 W wide) and 958..1210 x 804..888 (0.228 W); orange
+  0.230 and 0.232 W wide. Share of the orange's box in its own colour 0.86 and 0.93, 0 of gem
+  purple and 0.003..0.014 of the label's brown; with a price 0.40..0.44, 0.023..0.025 and 0.33.
+- The band of the two times (113,59,29) over the buttons, read 0.25 W each side of the panel's
+  middle and 0.03 to 0.085 W over the Start's top: 0.83, 0.81, 0.85 and 0.84 of it brown on the
+  four start popups at 1:1 (two with a price, two free), 0.39 on the two popups of a mission in
+  progress (their progress bar covers most of these rows), 0 on the Mission Rewards.
+- Under the pointer (the popup is read with it where the mission was clicked; two points of the
+  fixed list, (1255, 853) and (1438, 871), lie under the orange): put on the paid Speed up of an
+  in-progress popup, nothing clicked (captures/hover-20261224, not committed), it turns the
+  orange (242,155,66) into (255,167,54). That light laid on the two "Free" buttons leaves 0.88 to
+  0.94 of them orange, and the popup reads the same.
+- Not enough idle squads (the report, 12:26: 1 idle, a mission of 2): the same popup with "You do
+  not have enough squads." in red where the two buttons stand; closed by its X.
+- Live on the owner's game (2026-12-24, their bot stopped, a scratch script running map_redeem
+  from the fixed tree): at 00:13:30 the mission's Start was pressed and the popup went (27 idle
+  squads, the map then empty); at 00:13:47 the next visit found it first in the list in the free
+  layout, pressed the free speed-up, and confirmed its Mission Rewards (1 mystery box, 1 honor, 5
+  shields). The gem counter read 19,477 before and after.
+- The installed build did the same in its own cycles: at 00:43:06 it took the free mission
+  refresh and started 18 missions, one of them short (00:43:32: 4:33 cut to 2:57, 2 squads,
+  silver; 19,477 gems), and its next visit finished that one with the free speed-up (00:45:20).
+- Not tried: the start popup's own "Free" (it would finish the mission at once). The Start is the
+  button pressed in both layouts, so a price the reader misses costs nothing; the in-progress
+  popup's paid Speed up changed its look with a game update once (2026-10-22), and three users'
+  missions were completed with gems.

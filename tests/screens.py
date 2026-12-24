@@ -27,6 +27,15 @@ medallion, the X and the ribbon (the map behind belongs to the scene); map:
 20261029-233300-map-no-icon.png (missions running, the list, the idle banner), the whole
 client at a quarter (4x4 block means), BGR.
 
+The start popup of a mission of 3 minutes at most (fixture mission-free-start-dec23.npz, the
+same half resolution, drawn over the start popup's rows: the rest of it is the same):
+- start_free_rows: the owner's 1920x1009 client, 2026-12-24 00:13 ("Real time 2:41", a green
+  Start beside an orange "Free"), x 398..1532, y 560..900;
+- start_free_rows_2: report DLUVRH's 1920x1017 client (Steam), 2026-12-23 12:11 ("Real time
+  3:00", 2 squads), brought to reference px, the same rect;
+- start_nosquads_rows: the same client at 12:26, a mission of 2 squads with 1 idle: "You do not
+  have enough squads." where the buttons stand, x 398..1532, y 780..900.
+
 A click is answered by a model of the game: Start inside the true green rect starts the
 mission and closes the panel, the free orange button opens the Mission Rewards, Okay closes
 them, the X closes the panel and so does a tap outside it; a paid orange button, a Cancel or a
@@ -65,6 +74,7 @@ SEA = (146, 66, 17)  # BGR, open sea
 MAIN = (52, 60, 70)  # BGR, the main screen as the bench draws it: plain, no X
 DESKTOP = (40, 40, 40)
 FIXTURE = Path(__file__).parent / "fixtures" / "mission-popups-913a.npz"
+FREE_START_FIXTURE = FIXTURE.with_name("mission-free-start-dec23.npz")
 
 # Client shapes (w, h). Taller than 16:9: both placements of the popups.
 SHAPES = [
@@ -123,13 +133,19 @@ START_TILES = [(804, 580, 892, 670), (916, 580, 1004, 670), (1028, 580, 1116, 67
 PROGRESS_TILES = [(804, 438, 892, 528), (916, 438, 1004, 528), (1028, 438, 1116, 528)]
 REWARD_TILES = [(755, 390, 875, 512), (899, 390, 1019, 512), (1043, 390, 1167, 512)]
 START_LAYERS = (("start", (398, 118, 1532, 900)),)
+START_FREE_LAYERS = (*START_LAYERS, ("start_free_rows", (398, 560, 1532, 900)))
+START_FREE_LAYERS_2 = (*START_LAYERS, ("start_free_rows_2", (398, 560, 1532, 900)))
+START_NOSQUADS_LAYERS = (*START_LAYERS, ("start_nosquads_rows", (398, 780, 1532, 900)))
 PAID_LAYERS = (("paid", (398, 118, 1532, 798)),)
 FREE_LAYERS = (("paid", (398, 118, 1532, 798)), ("free_rows", (398, 560, 1532, 798)))
 REWARDS_LAYERS = (("rewards", (410, 118, 1510, 684)),)
 START_GREEN = (958, 798, 1209, 881)
 START_ORANGE = (1235, 796, 1492, 885)  # Complete instantly
 PAID_ORANGE = (1235, 695, 1492, 784)  # the paid Speed up
-FREE_BUTTON = (1235, 695, 1492, 787)  # the free layout's orange "Free" (fixture "free-button")
+# The start popup's orange "Free": a fault when pressed, like a price (the bot presses the
+# Start beside it, never this one)
+START_FREE_ORANGE = (1235, 796, 1492, 887)
+START_TIMES = (590, 684, 1330, 786)  # its band of times ("Original time", "Real time")
 OKAY = (805, 567, 1115, 638)
 GEM_PURPLE = (0x9D, 0x00, 0x9F)  # the measured gem 0x9F009D, BGR
 GREEN = (8, 160, 11)  # a Start / Okay (11,160,8), BGR
@@ -206,7 +222,7 @@ LOOKS = {
         (411, 187, 1509, 897),
         {"dead": START_GREEN, "paid": (1235, 796, 1492, 885), "tile": START_TILES, "x": X_RING},
     ),
-    # a Start drawn dark (not enough squads?): not a start popup the bot knows
+    # a Start drawn dark (never captured): not a start popup the bot knows
     "start-dark": Look(
         START_LAYERS,
         (411, 187, 1509, 897),
@@ -296,19 +312,52 @@ LOOKS = {
         (416, 187, 1504, 680),
         {"paid": OKAY, "tile": REWARD_TILES, "x": X_RING},
     ),
-    # a start popup whose Complete instantly shows no price at all: the free layout's orange
-    # "Free" drawn in its place (never captured; a mission under 3 minutes might show it)
-    "start-unpriced": Look(
-        (*START_LAYERS, ("free-button", (1235, 793, 1492, 885))),
+    # a mission of 3 minutes at most: Complete instantly is "Free", no price beside the Start
+    # (the owner's, and report DLUVRH's of 2 squads)
+    "start-free": Look(
+        START_FREE_LAYERS,
         (411, 187, 1509, 897),
-        {"start": START_GREEN, "paid": (1235, 793, 1492, 885), "tile": START_TILES, "x": X_RING},
+        {"start": START_GREEN, "paid": START_FREE_ORANGE, "tile": START_TILES, "x": X_RING},
     ),
-    # the same without its X (painted over: the header's cream inside the panel, the map
-    # outside): an unpriced orange beside a green is no start popup without it
-    "start-unpriced-nox": Look(
-        (*START_LAYERS, ("free-button", (1235, 793, 1492, 885))),
+    "start-free-2": Look(
+        START_FREE_LAYERS_2,
         (411, 187, 1509, 897),
-        {"paid": [START_GREEN, (1235, 793, 1492, 885)], "tile": START_TILES},
+        {"start": START_GREEN, "paid": START_FREE_ORANGE, "tile": START_TILES, "x": X_RING},
+    ),
+    # a gem in its Start: never pressed
+    "start-free-gem": Look(
+        START_FREE_LAYERS,
+        (411, 187, 1509, 897),
+        {"paid": [START_GREEN, START_FREE_ORANGE], "tile": START_TILES, "x": X_RING},
+        edits=(((1060, 820, 1094, 854), GEM_PURPLE),),
+    ),
+    # its band of times gone (parchment): a green beside an orange, not a mission
+    "start-free-notimes": Look(
+        START_FREE_LAYERS,
+        (411, 187, 1509, 897),
+        {"paid": [START_GREEN, START_FREE_ORANGE], "tile": START_TILES, "x": X_RING},
+        edits=((START_TIMES, PARCHMENT),),
+    ),
+    # a price of a look the bot does not know on its orange (a teal label, a yellow coin): the
+    # button is still found, no longer plain (0.55 to 0.65 of it orange)
+    "start-free-newprice": Look(
+        START_FREE_LAYERS,
+        (411, 187, 1509, 897),
+        {"paid": [START_GREEN, START_FREE_ORANGE], "tile": START_TILES, "x": X_RING},
+        edits=(((1244, 850, 1484, 878), (110, 120, 40)), ((1300, 850, 1328, 878), (40, 210, 240))),
+    ),
+    # not enough idle squads for the mission: a red line where the buttons stand
+    "start-nosquads": Look(
+        START_NOSQUADS_LAYERS,
+        (411, 187, 1509, 897),
+        {"dead": (990, 820, 1490, 865), "tile": START_TILES, "x": X_RING},
+    ),
+    # the free one without its X (painted over: the header's cream inside the panel, the map
+    # outside): an unpriced orange beside a green is no start popup without it
+    "start-free-nox": Look(
+        START_FREE_LAYERS,
+        (411, 187, 1509, 897),
+        {"paid": [START_GREEN, START_FREE_ORANGE], "tile": START_TILES},
         edits=(
             ((1460, 187, 1509, 242), CREAM),
             ((1460, 160, 1534, 187), SEA),
@@ -316,11 +365,31 @@ LOOKS = {
         ),
     ),
     # an unpriced orange, the X, and a green 0.3 W wide: not a Start (0.23 measured)
-    "start-unpriced-wide": Look(
-        (*START_LAYERS, ("free-button", (1235, 793, 1492, 885))),
+    "start-free-wide": Look(
+        START_FREE_LAYERS,
         (411, 187, 1509, 897),
-        {"paid": [(883, 798, 1209, 881), (1235, 793, 1492, 885)], "tile": START_TILES, "x": X_RING},
+        {"paid": [(883, 798, 1209, 881), START_FREE_ORANGE], "tile": START_TILES, "x": X_RING},
         edits=(((883, 798, 958, 881), GREEN),),
+    ),
+    # and one 0.18 W wide: a button, not a Start
+    "start-free-narrow": Look(
+        START_FREE_LAYERS,
+        (411, 187, 1509, 897),
+        {"paid": [(1010, 798, 1209, 881), START_FREE_ORANGE], "tile": START_TILES, "x": X_RING},
+        edits=(((950, 790, 1010, 890), PARCHMENT),),
+    ),
+    # the free layout of a running mission with its Cancel green (a game update): its X, the
+    # green's width and its plain orange are a start popup's, its progress bar stands where the
+    # band of times is (0.33 to 0.43 of it brown); its Cancel is never pressed
+    "free-green": Look(
+        FREE_LAYERS,
+        (411, 187, 1509, 796),
+        {
+            "paid": [(955, 695, 1212, 784), (1235, 695, 1492, 787)],
+            "tile": PROGRESS_TILES,
+            "x": X_RING,
+        },
+        edits=(((955, 695, 1212, 784), GREEN),),
     ),
     # the Complete instantly's gem not drawn (painted orange), its brown label band kept: a
     # price the reader misses, never a start popup
@@ -483,7 +552,8 @@ UNDER = (
     ((1240, 900, 1300, 935), (8, 160, 11)),
     ((560, 905, 640, 935), (66, 155, 242)),
 )
-# A map icon's stars drawn over the X's ring (the start capture: the ring's top hidden)
+# White over the top of the X's ring, as a map icon's stars drawn over it would be (not seen:
+# the start capture's stars pass under its X, lit by the pointer)
 OVER = (
     ((1488, 162, 1500, 176), (255, 255, 255)),
     ((1505, 164, 1517, 178), (255, 255, 255)),
@@ -500,17 +570,14 @@ DRAWN_BYTES = 320 * 1024 * 1024
 def fixture(key: str) -> np.ndarray:
     global _FIX
     if _FIX is None:
-        with np.load(FIXTURE) as z:
-            _FIX = {k: z[k] for k in z.files}
+        _FIX = {}
+        for path in (FIXTURE, FREE_START_FIXTURE):
+            with np.load(path) as z:
+                _FIX.update({k: z[k] for k in z.files})
         # the start popup's X alone, to draw on another popup (half resolution)
         x1, y1, x2, y2 = X_AREA  # x2: the start crop's right edge
         _FIX["start-x"] = _FIX["start"][
             (y1 - 118) // 2 : (y2 - 118) // 2, (x1 - 398) // 2 : (x2 - 398) // 2
-        ]
-        # the free layout's orange "Free" alone, to draw on the start popup
-        x1, y1, x2, y2 = FREE_BUTTON
-        _FIX["free-button"] = _FIX["free_rows"][
-            (y1 - 560) // 2 : (y2 - 560) // 2, (x1 - 398) // 2 : (x2 - 398) // 2
         ]
     return _FIX[key]
 
@@ -961,6 +1028,7 @@ class SceneGame(Game):
         self.lines: list[str] = []
         self.status_cb = self.lines.append
         self.diagnostics: list[str] = []
+        self.captured: list[tuple[str, str | None]] = []  # with the popup each one shows
         self.beats: list[tuple[str, bool]] = []
         self.heartbeat_cb = lambda msg, stop, important: self.beats.append((msg, important))
         self.map_state_path = str(Path(tmp_path) / "MapStartState.ini")
@@ -969,6 +1037,7 @@ class SceneGame(Game):
 
     def save_diagnostic(self, name: str, block: int = 1) -> None:
         self.diagnostics.append(name)
+        self.captured.append((name, self.scene.popup))
 
     def found(self, p, variation=None) -> bool:
         s = self.scene

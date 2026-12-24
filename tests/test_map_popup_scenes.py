@@ -50,6 +50,10 @@ def _way(g):
     return "labels" if lines[0].startswith(LABELS_LINE) else "points"
 
 
+PRICED_LINE = "Mission Start: Mission found - Starting"
+SHORT_LINE = "Mission Start: Mission found (3 minutes at most) - Starting"
+
+
 def _start_two(monkeypatch, tmp_path, scene, **settings):
     """Two missions started, then no idle squad left; by their labels, or from the fixed
     list on a map drawn too small for them (the switch's own choice)."""
@@ -60,10 +64,29 @@ def _start_two(monkeypatch, tmp_path, scene, **settings):
     assert scene.started == 2 and len(presses) == 2, scene.events
     # each Start pressed well inside the button, and nothing else pressed on the popup
     assert scene.presses("start", "start", inset=0.1) == presses == scene.clicks_on("start")
+    # said as missions with a price beside their Start
+    assert g.lines.count(PRICED_LINE) == 2 and SHORT_LINE not in g.lines
     assert g.diagnostics.count("mission-start-popup.png") == 1
+    assert "mission-start-free.png" not in g.diagnostics
     assert scene.faults == []
     labels = round(scene.h / atlas.REF.h, 3) >= map_start.DETECT_MIN_SCALE
     assert _way(g) == ("labels" if labels else "points")
+    return g
+
+
+def _short_started(monkeypatch, tmp_path, scene, look, **settings):
+    """A mission of 3 minutes at most (`look`: its Complete instantly is "Free") started: its
+    Start pressed well inside it, once, and nothing else of the popup (the orange pressed is a
+    fault of the scene), said and captured once."""
+    scene.queue, scene.idle = [look], 2
+    g = _game(monkeypatch, tmp_path, scene, "short-" + look, **settings)
+    assert map_start.map_start(g) is True
+    presses = scene.presses("start", look, inset=0.1)
+    assert scene.started == 1 and len(presses) == 1, scene.events
+    assert presses == scene.clicks_on(look) and scene.faults == []
+    assert g.lines.count(SHORT_LINE) == 1
+    assert g.diagnostics.count("mission-start-free.png") == 1
+    assert "mission-start-unpriced.png" not in g.diagnostics
     return g
 
 
@@ -92,6 +115,11 @@ def test_the_map_popups_at_every_shape(monkeypatch, tmp_path, w, h, placement):
     s = scene()
     _detect(monkeypatch, s)
     _start_two(monkeypatch, tmp_path, s)
+
+    # a mission of 3 minutes at most, "Free" beside its Start: started the same way
+    s = scene()
+    _detect(monkeypatch, s)
+    _short_started(monkeypatch, tmp_path, s, "start-free")
 
     # more than 3 minutes left: the paid Speed up and the Cancel never pressed, closed by X
     s = scene()
@@ -127,6 +155,9 @@ def test_a_client_inside_a_larger_screen(monkeypatch, tmp_path):
     s = screens.Scene(w, h, origin=origin, screen=screen)
     _detect(monkeypatch, s)
     _start_two(monkeypatch, tmp_path, s)
+    s = screens.Scene(w, h, origin=origin, screen=screen)
+    _detect(monkeypatch, s)
+    _short_started(monkeypatch, tmp_path, s, "start-free")
     s = screens.Scene(w, h, origin=origin, screen=screen)
     _list(monkeypatch, tmp_path, s, ["free"])
     assert s.speed_ups == 1 and s.claimed == 1
@@ -203,16 +234,18 @@ def test_the_owners_setup_in_fast_timing(monkeypatch, tmp_path):
     assert s.speed_ups == 1 and s.claimed == 2
 
 
+@pytest.mark.parametrize("look", ["start-gem", "start-free-gem"])
 @pytest.mark.parametrize("shape", [(1920, 1009, "centre"), (1280, 1024, "top")])
-def test_a_start_button_showing_a_gem_is_never_pressed(monkeypatch, tmp_path, shape):
-    """Green is no proof of free (gem audit, 2026-10-22): the popup is closed unstarted."""
+def test_a_start_button_showing_a_gem_is_never_pressed(monkeypatch, tmp_path, shape, look):
+    """Green is no proof of free (gem audit, 2026-10-22), beside a price or beside "Free": the
+    popup is closed unstarted."""
     s = screens.Scene(*shape)
-    s.queue, s.idle = ["start-gem"], 4
+    s.queue, s.idle = [look], 4
     _detect(monkeypatch, s, [(800, 500)])
     g = _game(monkeypatch, tmp_path, s, "gem")
     assert map_start.map_start(g) is True
     assert s.started == 0 and s.faults == []
-    _closed_by_x(s, "start-gem")
+    _closed_by_x(s, look)
     assert "Mission Start: the Start button shows a gem, not clicked" in g.lines
     assert "mission-start-gem.png" in g.diagnostics
 
@@ -489,21 +522,64 @@ def test_a_one_green_dialog_that_is_not_the_mission_rewards(monkeypatch, tmp_pat
     assert g.diagnostics == ["mission-dialog-unknown.png"]
 
 
-@pytest.mark.parametrize("shape", [(1920, 1009, "centre"), (1280, 1024, "top")])
-def test_a_start_popup_whose_orange_shows_no_price_is_not_started(monkeypatch, tmp_path, shape):
-    """A Complete instantly with no price at all (never captured: a mission under 3 minutes
-    might show the in-progress popup's "Free", but a dialog pricing its green elsewhere would
-    look the same, second review of 2026-10-31): closed by its X unstarted, said, and
-    captured once so that a player's report shows what it is."""
+@pytest.mark.parametrize("timing", ["safe", "fast"])
+@pytest.mark.parametrize("shape", [(1920, 1009, "centre"), (1920, 1017, "centre")])
+def test_a_mission_of_3_minutes_at_most_is_started(monkeypatch, tmp_path, shape, timing):
+    """The World domination event's mystery missions, cut to 3 minutes at most by the
+    account's bonuses, say "Free" where the others show a price: refused at every visit
+    (2026-12-23: 353 times on the owner's bot, 204 in report DLUVRH, at these two shapes)."""
     s = screens.Scene(*shape)
-    s.queue, s.idle = ["start-unpriced"], 2
     _detect(monkeypatch, s, [(800, 500)])
-    g = _game(monkeypatch, tmp_path, s, "unpriced")
+    look = "start-free" if shape[1] == 1009 else "start-free-2"
+    _short_started(monkeypatch, tmp_path, s, look, Timing=timing)
+
+
+def test_a_short_mission_is_told_from_the_others_and_captured_once(monkeypatch, tmp_path):
+    """An ordinary mission, then two of 3 minutes at most: each one's line says which it is,
+    and the run's one capture shows the first short one's popup, before its Start."""
+    s = screens.Scene(1920, 1009)
+    s.queue, s.idle = ["start", "start-free", "start-free-2"], 6
+    _detect(monkeypatch, s, [(700, 400), (800, 500), (900, 600)])
+    g = _game(monkeypatch, tmp_path, s, "short-captured")
     assert map_start.map_start(g) is True
-    assert s.started == 0 and s.faults == []
-    _closed_by_x(s, "start-unpriced")
-    assert "Mission Start: Complete instantly shows no price; not started" in g.lines
-    assert g.diagnostics.count("mission-start-unpriced.png") == 1
+    assert s.started == 3 and s.faults == []
+    said = [line for line in g.lines if line.startswith("Mission Start: Mission found")]
+    assert said == [PRICED_LINE, SHORT_LINE, SHORT_LINE]
+    assert [popup for name, popup in g.captured if name == "mission-start-free.png"] == [
+        "start-free"
+    ]
+
+
+def test_a_short_mission_is_started_then_finished_for_free(monkeypatch, tmp_path):
+    """Two visits of the map, as the bot's cycles (seen live on 2026-12-24): the first starts
+    the mission, the second finds it first in the list in the free layout, finishes it with
+    the free speed-up and confirms its Mission Rewards. No orange of a start popup, no Cancel
+    pressed."""
+    s = screens.Scene(1920, 1009)
+    s.queue, s.idle = ["start-free"], 2
+    _detect(monkeypatch, s, POINTS[:1])
+    g = _game(monkeypatch, tmp_path, s, "short-two-visits")
+    map_redeem.map_redeem(g)
+    assert (s.started, s.speed_ups, s.claimed) == (1, 0, 0) and s.faults == []
+    s.on_main, s.list_queue = False, ["free"]  # the next cycle opens the map again
+    map_redeem.map_redeem(g)
+    assert (s.started, s.speed_ups, s.claimed) == (1, 1, 1) and s.faults == []
+    assert "Mission Check: Mission can be completed early for free" in g.lines
+    assert not any(line.startswith("Map missions:") for line, _important in g.beats)
+    assert not g.vars.get(map_redeem.PAID_OFF)
+
+
+def test_a_mission_the_idle_squads_cannot_start_is_left_for_the_next(monkeypatch, tmp_path):
+    """A mission of 2 squads with 1 idle has "You do not have enough squads." where the
+    buttons stand (report DLUVRH, 2026-12-23 12:26): closed by its X, the next one tried."""
+    s = screens.Scene(1920, 1017)
+    s.queue, s.idle, s.squads = ["start-nosquads", "start"], 1, 1
+    _detect(monkeypatch, s)
+    g = _game(monkeypatch, tmp_path, s, "no-squads")
+    assert map_start.map_start(g) is True
+    assert s.started == 1 and s.faults == []
+    _closed_by_x(s, "start-nosquads")
+    assert g.diagnostics.count("mission-dialog-unknown.png") == 1
 
 
 UNPRICED = "mission-start-unpriced.png"
@@ -513,8 +589,12 @@ UNKNOWN = "mission-dialog-unknown.png"
 @pytest.mark.parametrize(
     ("look", "by_x", "capture"),
     [
-        ("start-unpriced-nox", False, UNPRICED),
-        ("start-unpriced-wide", True, UNPRICED),
+        ("start-free-notimes", True, UNPRICED),
+        ("start-free-newprice", True, UNPRICED),
+        ("start-free-nox", False, UNPRICED),
+        ("start-free-wide", True, UNPRICED),
+        ("start-free-narrow", True, UNPRICED),
+        ("free-green", True, UNPRICED),
         ("start-label-only", True, UNKNOWN),
         ("start-swapped", True, UNKNOWN),
         ("start-no-orange", True, UNKNOWN),
@@ -525,7 +605,9 @@ UNKNOWN = "mission-dialog-unknown.png"
     ],
 )
 def test_a_green_beside_an_orange_the_bot_does_not_know(monkeypatch, tmp_path, look, by_x, capture):
-    """An unpriced orange without the popup's X or beside a green wider than a Start, a price
+    """An unpriced orange without the start popup's band of times, without its X, beside a
+    green wider or narrower than a Start or with something drawn on it that is no known price; a
+    running mission's free layout with its Cancel turned green; a price
     label without its gem, an orange with a gem left of the green, a green with no orange, a
     green out of the orange's row, two oranges, a green too tall for a button, a green and a
     Cancel: not a start popup, closed (by its X, else beside it), nothing of it pressed."""
@@ -540,6 +622,8 @@ def test_a_green_beside_an_orange_the_bot_does_not_know(monkeypatch, tmp_path, l
     else:
         assert s.closed_out == 1 and len(s.clicks_on(look)) == 1
     assert g.diagnostics.count(capture) == 1
+    said = "Mission Start: Complete instantly shows no price; not started" in g.lines
+    assert said == (capture == UNPRICED)
 
 
 @pytest.mark.parametrize("look", ["rewards-priced", "rewards-priced-under"])

@@ -29,9 +29,17 @@
      popup draws, is compared before and after each click on the map and between two clicks
      (map_close.look / Watch): a change with no popup read is closed beside where any popup
      draws and must go, else the map section stops (StepAborted: the runner goes back to the
-     main screen). The free speed-up needs the free layout's grey Cancel; a start popup
-     whose Complete instantly shows no price at all is closed unstarted, said and captured
-     (mission-start-unpriced.png: never seen; a mission under 3 minutes might show it).
+     main screen). The free speed-up needs the free layout's grey Cancel. A start popup whose
+     Complete instantly shows no price at all was closed unstarted, said and captured in 0.3.36
+     to 0.3.38 (never captured before; 0.3.35 started it): a mission of 3 minutes at most shows
+     "Free" there (the World domination event's mystery missions, shortened by the account's
+     bonuses: the owner's bot and report DLUVRH refused them at every visit on 2026-12-23). Since
+     2026-12-24 its Start is pressed when the rest of the popup is a mission's (its X, the
+     Start's width, the band of its two times, a mostly bare orange: mission_popup._free_start),
+     never its orange; the next visit finishes it with the free speed-up. Anything short of that
+     is still closed and captured (mission-start-unpriced.png). A mission of more squads than are
+     idle has "You do not have enough squads." where the buttons stand: closed by its X and
+     captured as an unknown popup (mission-dialog-unknown.png), not said as such.
      Open: the fixed list's own items hold again since it came back as detection's fallback,
      on small maps only (see "Map missions by detection" below): a 9.1.3a mission 36 px from
      the nearest point, the next point clicked 1 s after a click that showed nothing (the AHK

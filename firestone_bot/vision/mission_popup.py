@@ -19,7 +19,12 @@ Measured on game 9.1.3a at 1920x1009 (Epic, 2026-10-29/30), client px, panel wid
   desert under the in-progress popup made a parchment blob 57 px too tall).
 - start: green Start (11,160,8) 958..1209 x 798..881 (0.23 x 0.077 W) left of the orange
   Complete instantly (242,155,66) 1238..1489, whose brown label band (147,107,57) and gem
-  (519 px, 2.5 % of the box) show the price.
+  (519 px, 2.5 % of the box) show the price. A mission of 3 minutes at most (mystery missions
+  shortened by the account's bonuses, 4:09 to 2:41 on the owner's 1920x1009 and 5:09 to 3:00
+  on a player's 1920x1017, 2026-12-23) has the same green Start beside a plain orange "Free":
+  no label band, no gem, 0.86 and 0.93 of the box orange (0.40 to 0.44 with a price). Every
+  start popup has the brown band of its two times ("Original time", "Real time": 113,59,29)
+  over the buttons.
 - in progress: Cancel 958..1209 x 694..781 and the orange Speed up 1238..1489. With more than
   3 minutes left the Cancel is red (231,66,60) and the Speed up carries the label band and a
   gem (522 px); under 3 minutes the Cancel is grey (156,156,156) and the orange button says
@@ -28,8 +33,9 @@ Measured on game 9.1.3a at 1920x1009 (Epic, 2026-10-29/30), client px, panel wid
   rewards above it can be gem purple (the World domination event's mystery box, the paw
   mission's medallion and crystal chest), its row never.
 - the X of the start and in-progress popups: a ring (255,69..113,1..16) 1464..1527 x 172..237
-  holding a cream cross (255,250,206) 1478..1513 x 186..221; a map icon's stars can hide the
-  ring's top (the start capture: 64 x 42 px visible).
+  holding a cream cross (255,250,206) 1478..1513 x 186..221; the pointer resting on it (the
+  start capture: its mission lies under the X) lights the ring's top, which ring_mask then
+  does not take: (255,182,74) down to (255,146,41), the ring read 48 px high instead of 65.
 """
 
 from __future__ import annotations
@@ -77,15 +83,26 @@ OKAY_CENTRE_TOL = 0.04  # the Okay's centre off the panel's (0 measured)
 # button of a Start's width (0.23) is not the Mission Rewards' Okay
 OKAY_W = (0.26, 0.32)
 OKAY_H = (0.05, 0.085)
-# The brown label band of a paid orange button: 0.36 / 0.41 of the box (start / in progress),
-# 0.003 on the free button
+# The brown label band of a paid orange button: 0.33 / 0.38 to 0.40 of the box (start / in
+# progress), 0.003 to 0.014 on the free buttons
 LABEL_SHARE = 0.15
+# The start popup of a mission of 3 minutes at most ("Free", _free_start): the Start's width
+# (0.226 to 0.23 measured), the orange button's share of its own colour (0.86 / 0.93 with
+# "Free" alone, 0.40 to 0.44 with a price) and the band of the two times over the buttons: this
+# much of it brown, read this far each side of the panel's middle and between these heights
+# over the Start's top (0.81 to 0.85 on the start popups measured; 0.39 on a mission in
+# progress, whose bar covers most of these rows; 0 on the Mission Rewards)
+START_W = (0.2, 0.26)
+PLAIN_SHARE = 0.7
+TIMES_HALF_W = 0.25
+TIMES_ROWS = (0.085, 0.03)
+TIMES_SHARE = 0.6
 OKAY_ROW_MARGIN = 0.02  # above and below the Okay: its row, read for a gem
 # Gem purple px in the panel, in W**2: a price's gem 0.00043 (521 px), the free in-progress
 # popup 0.000003; the Mission Rewards' purple rewards 0.0023 to 0.0083
 GEM_ICON = 0.00012
 # The X: searched around the panel's top-right corner, a ring of these widths around a cross
-# of these widths (0.058 and 0.032 measured; 0.038 when a map icon's stars hide the ring top).
+# of these widths (0.058 and 0.032 measured; the ring 0.043 high under the pointer, its top lit).
 X_AREA = (-0.10, -0.05, 0.05, 0.09)  # left, top, right, bottom of the corner, in W
 X_RING = (0.03, 0.09)
 X_CROSS = (0.015, 0.05)
@@ -224,6 +241,25 @@ def label_mask(img: np.ndarray) -> np.ndarray:
         & (rg <= 65)
         & (gb >= 25)
         & (gb <= 70)
+    )
+
+
+def times_mask(img: np.ndarray) -> np.ndarray:
+    """The start popup's band of times (113,59,29); not the label band (147,107,57) nor the
+    parchment."""
+    r, g, b = _px(img)
+    rg, gb = r - g, g - b
+    return (
+        (r >= 85)
+        & (r <= 145)
+        & (g >= 35)
+        & (g <= 85)
+        & (b >= 5)
+        & (b <= 60)
+        & (rg >= 35)
+        & (rg <= 80)
+        & (gb >= 12)
+        & (gb <= 50)
     )
 
 
@@ -410,6 +446,26 @@ def _classify(
     return UNKNOWN, None, None, None
 
 
+def _free_start(img: np.ndarray, panel: Box, green: Box, orange: Box, close: Box | None) -> bool:
+    """A green beside an orange with no price is the start popup of a mission of 3 minutes at
+    most (its Complete instantly says "Free", 2026-12-23), told from a dialog pricing its green
+    elsewhere by what the start popup alone has: its own X, a green of the Start's width, the
+    brown band of its two times over the buttons, and an orange mostly bare, as "Free" leaves
+    it (a price on its label band leaves less than half of it). A price of a look the bot does
+    not know, drawn without a band, would pass: it costs nothing, the Start being the button
+    pressed with a price beside it too."""
+    pw = panel.w
+    if close is None or not START_W[0] * pw <= green.w <= START_W[1] * pw:
+        return False
+    half = round(TIMES_HALF_W * pw)
+    top, bottom = (green.y1 - round(r * pw) for r in TIMES_ROWS)
+    times = Box(panel.cx - half, top, panel.cx + half, bottom)
+    return (
+        _share(img, times, times_mask) >= TIMES_SHARE
+        and _share(img, orange, orange_mask) >= PLAIN_SHARE
+    )
+
+
 def read(img: np.ndarray, origin: tuple[int, int] = (0, 0)) -> Popup:
     """The mission popup on a capture of the whole client (BGR), boxes in screen px
     (`origin`: the client's top-left corner on the screen). Masks and blobs run on every
@@ -441,11 +497,11 @@ def read(img: np.ndarray, origin: tuple[int, int] = (0, 0)) -> Popup:
     green_gem = g_box is not None and _share(img, g_box, gems.gem_mask) > gems.GEM_SHARE_MAX
     orange_gem = o_box is not None and _share(img, o_box, gems.gem_mask) > gems.GEM_SHARE_MAX
     orange_label = o_box is not None and _share(img, o_box, label_mask) >= LABEL_SHARE
-    if kind == START and not orange_gem:
-        # a Start is told by the paid Complete instantly beside it. One with no price at all
-        # was never seen (a mission under 3 minutes might show it): a dialog pricing its
-        # green elsewhere would look the same, so it is closed, said and captured (its green
-        # and orange boxes are kept for that); a label without its gem is a price missed
+    if kind == START and not orange_gem and not _free_start(img, panel, g_box, o_box, close):
+        # a Start is told by the paid Complete instantly beside it, or by the rest of the start
+        # popup when the mission takes 3 minutes at most (_free_start). Anything else is closed,
+        # said and captured (its green and orange boxes are kept for that); a label without its
+        # gem is a price missed
         kind = UNKNOWN
     okay_row_gem = False
     if kind == REWARDS and g_box is not None:

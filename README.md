@@ -448,10 +448,13 @@ and `Priority1`..`Priority5` lines; the bot ignores them.
 
 The mission windows a click opens (start, in progress, Mission Rewards) are read by their
 look, at any screen shape: the bot finds the window's frame, its buttons and their colours,
-and clicks the buttons where they are. It presses a Start only when the "Complete instantly"
-beside it shows its gem price, a speed-up only in the free layout (grey Cancel, no price), a
-Mission Rewards' Okay only when no gem shows in its row, and closes anything else (by its X,
-else beside it). Something it does not recognise is closed, never clicked through; a window
+and clicks the buttons where they are. It presses a Start only beside a "Complete instantly"
+that shows its gem price, or beside "Free" (a mission of 3 minutes at most, like an event's
+mystery missions once the account's bonuses shorten them: it is started, then finished for
+free at the next visit; the orange button of a start window is never pressed), a speed-up only
+in the free layout (grey Cancel, no price), a Mission Rewards' Okay only when no gem shows in
+its row, and closes anything else (by its X, else beside it). Something it does not recognise
+is closed, never clicked through; a window
 that stays open stops the map for that visit. The diagnostics folder then holds a picture of
 it (mission-popup-stuck.png, mission-popup-unread.png, mission-start-unpriced.png): please
 send a report with it.

@@ -235,14 +235,14 @@ def _open_mission(
 ) -> str:
     """After a mission click (`before`: the centre's look just before it), or before the
     next one (`before`: the look before the last click, for a popup that opened late): what
-    is open. A start popup whose Start shows no gem in two reads, beside a Complete
-    instantly that carries its gem (green is no proof of free, gem audit 2026-10-22), is
-    started: its Start pressed in its middle, and the mission counts once the popup has
-    gone. Any other popup is closed (in progress, unknown: never a button of its own but its
-    X), and so is something the bot cannot read; one that does not close stops the map
-    search. Another screen than a mission popup, opened by the click or by the Start, is
-    closed as _other_screen says (OTHER), its point held through `on_other` (`popup_late`:
-    see _other_screen)."""
+    is open. A start popup whose Start shows no gem in two reads (green is no proof of free,
+    gem audit 2026-10-22), beside a Complete instantly that carries its gem or that is "Free"
+    (a mission of 3 minutes at most), is started: its Start pressed in its middle, and the
+    mission counts once the popup has gone. Any other popup is closed (in progress, unknown:
+    never a button of its own but its X), and so is something the bot cannot read; one that
+    does not close stops the map search. Another screen than a mission popup, opened by the
+    click or by the Start, is closed as _other_screen says (OTHER), its point held through
+    `on_other` (`popup_late`: see _other_screen)."""
     p = read_after(g, before)
     if p.kind == NONE:
         return NOTHING
@@ -257,7 +257,15 @@ def _open_mission(
             g.status("Mission Start: the Start button shows a gem, not clicked")
             g.save_diagnostic("mission-start-gem.png")
         else:
-            g.toast("Mission Start", "Mission found - Starting", 1.5)
+            if p.paid:
+                g.toast("Mission Start", "Mission found - Starting", 1.5)
+            else:
+                # 3 minutes at most: Complete instantly is "Free". The Start is pressed all the
+                # same, never the orange: a price the reader missed there would be paid (a game
+                # update changed the in-progress popup's paid button once, 2026-10-22). The next
+                # visit speeds the mission up for free (map_redeem._speed_up)
+                diagnostic_once(g, "mission-start-free.png")
+                g.toast("Mission Start", "Mission found (3 minutes at most) - Starting", 1.5)
             g.focus()
             # the strip beside the popup still shows the map: the reference for a screen
             # the Start opens over it (also for a popup that opened late, with no `before`)
@@ -296,8 +304,8 @@ def _open_mission(
             g.status("Mission Start: the popup stayed open after Start; closed")
             return CLOSED
     if p.kind == UNKNOWN and p.green is not None and p.orange is not None and not p.orange_label:
-        # a start popup whose Complete instantly shows no price: never seen (a mission under
-        # 3 minutes might show it), closed unstarted until a capture shows what it is
+        # a green beside an orange with no price, without the rest of the start popup of a
+        # mission of 3 minutes at most (mission_popup._free_start): closed unstarted, captured
         g.status("Mission Start: Complete instantly shows no price; not started")
         diagnostic_once(g, "mission-start-unpriced.png")
     elif p.kind == UNKNOWN:
