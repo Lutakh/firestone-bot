@@ -668,6 +668,17 @@
   that users can swap them, hard inside the PYZ. Build the notice set from what PyInstaller
   collects on each platform, not by hand; not done.
 
+- Releases and GitHub's missing Mac machines (done 2026-12-24): GitHub cancels a macOS job that
+  no machine took within 15 minutes (actions/runner-images issue 15291, since November 2026) and
+  the release needed it: v0.3.40 went out 53 minutes after its tag, at the third push. The macOS
+  archive now has its own jobs in build.yml, up to four tries in a row on a tag, and
+  `release-macos` adds it to the published release with its checksum line (v0.3.40: at the
+  second try, 14 minutes after the two other archives). The launcher's Retry
+  asks GitHub for the release again when the archive was not there the first time (after
+  0.3.40). Not done: a try later in the day once the four failed (the owner's "Re-run failed
+  jobs" for now; a `workflow_run` workflow could do it), and a Mac's banner that would wait for
+  the archive before it offers the version.
+
 - Other findings of the 2026-10-28 log review (owner, ANHNX9), not done: an empty mailbox
   opened every cycle for hours while its bell stays lit (512 visits in 17 h); ANHNX9's
   Scarab game waits 23 s for a Play button that never turns green, every cycle (no token?);
