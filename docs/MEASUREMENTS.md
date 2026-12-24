@@ -1379,9 +1379,9 @@ Twelve other shapes by resizing the window with the page open: 1280x720, 1600x90
     pulses: about 3 s from one full glow to the next, thin and dark for about 0.45 s in between
     (median colour along one on the light floor: 197,127,29 at its brightest, 177,102,41 at its
     faintest, 162,85,49 without it). Share of the outline read in gold, best gift: 0.87 or more on
-    the faintest frame kept, 0.34 or less without it, from 855x449 to 4110x2160 (the captures
-    resampled); 0.88 or more over whole pulses at the 13 shapes (130 reads, the gift of the 24th),
-    0.13 or less on the page's real captures without it.
+    the faintest frame kept, 0.34 or less without it, at 13 sizes from 855x449 to 4110x2160 (the
+    captures resampled); 0.88 or more over whole pulses at the 13 shapes (130 reads, the gift of
+    the 24th), 0.13 or less on the page's real captures without it.
   - Tap on a gift: it flies to the middle, green "Open" 804..1116 x 656..732 (0x0BA108) 0.5 s
     later, the page not dimmed. Open: 1.5 s of animation, then "Here are your rewards!" (588..1332
     x 292..717) over the dimmed page, green "OK" 916..1176 x 604..668. OK: the page 0.2 s later,
@@ -1408,8 +1408,8 @@ Twelve other shapes by resizing the window with the page open: 1280x720, 1600x90
     card's bell went out.
   - Before the taps on the gift, on Open and on the OK, the window went through the 13 shapes. At
     each one: six patches of the scene of six; the 14 gifts left lit (0.71 of their outline or
-    more on the pictures kept, taken on the way up to the full glow; 1.00 at full glow at
-    1920x1009), 0.00 on the place of the one opened the night before; Open about 311 x 72
+    more on the pictures kept, most of them taken before the full glow; at full glow 0.88 or more,
+    1.00 at 1920x1009), 0.00 on the place of the one opened the night before; Open about 311 x 72
     reference px, its centre within 1 px of atlas.XMAS_OPEN; the OK read as about 256 x 67 (64
     high on the screen), its centre 86 right of the client's and 132 below. With the pointer on
     them Open and OK are drawn lighter (11,160,7 to 22,187,17) and read the same.
